@@ -1,0 +1,2020 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<title>OdAssist</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.development.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.development.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+<style>
+  :root{
+    --paper:#FAF8F5;
+    --paper-raised:#FFFFFF;
+    --ink:#1C1B19;
+    --ink-soft:#5B6B6F;
+    --brand:#1F4D3D;
+    --brand-deep:#15362A;
+    --brand-tint:#E7EFEA;
+    --coral:#E8714A;
+    --coral-deep:#CC5A35;
+    --coral-tint:#FBE7DE;
+    --line:#DCD6CC;
+    --line-soft:#EAE5DC;
+    --gold:#B9963E;
+    --danger:#B3432E;
+    --ok:#3E7A53;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  #root{min-height:100vh;}
+  h1,h2,h3,.display{
+    font-family:'Fraunces',serif;
+    letter-spacing:-0.01em;
+  }
+  .mono{font-family:'IBM Plex Mono',monospace;}
+  button{font-family:inherit;cursor:pointer;}
+  input,select,textarea{font-family:inherit;}
+  ::selection{background:var(--coral-tint);}
+  a{color:inherit;}
+
+  /* scrollbar */
+  ::-webkit-scrollbar{width:10px;height:10px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+  ::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px;}
+
+  .focus-ring:focus-visible{
+    outline:2px solid var(--coral);
+    outline-offset:2px;
+    border-radius:4px;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:0.001ms !important; transition-duration:0.001ms !important;}
+  }
+
+  @keyframes fadeUp{
+    from{opacity:0; transform:translateY(8px);}
+    to{opacity:1; transform:translateY(0);}
+  }
+  .anim-in{animation:fadeUp 0.45s ease both;}
+
+  @keyframes stampIn{
+    0%{opacity:0; transform:scale(1.3) rotate(-8deg);}
+    60%{opacity:1; transform:scale(0.96) rotate(-8deg);}
+    100%{opacity:1; transform:scale(1) rotate(-8deg);}
+  }
+  .stamp{animation:stampIn 0.5s cubic-bezier(.2,.9,.3,1.2) both;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" data-presets="react">
+const {useState,useEffect,useMemo,useRef} = React;
+
+/* ---------------------------------------------------------
+   ICONS (lucide via window.lucide createIcons isn't used;
+   we use inline SVG paths for a few custom marks, and a tiny
+   Icon component for lucide-style strokes to keep one file).
+--------------------------------------------------------- */
+const Icon = ({name, size=18, color="currentColor", strokeWidth=1.8, style={}}) => {
+  const paths = {
+    tooth: "M12 3c-2.2 0-3.8 1.1-4.6 2.1C6.6 4.2 5.4 3.6 4 4c-1.8.5-2.4 2.4-2 4.2.5 2.2 1.4 3 1.6 5.4.2 2.6 1 7 2.8 7 1.5 0 1.6-3 2-5 .3-1.6.8-2.6 1.6-2.6s1.3 1 1.6 2.6c.4 2 .5 5 2 5 1.8 0 2.6-4.4 2.8-7 .2-2.4 1.1-3.2 1.6-5.4.4-1.8-.2-3.7-2-4.2-1.4-.4-2.6.2-3.4 1.1C15.8 4.1 14.2 3 12 3z",
+    calendar: "M3 9h18M7 3v4M17 3v4M5 6h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z",
+    clock: "M12 7v5l3 3M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z",
+    file: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z M14 3v5h5",
+    upload: "M12 16V4M7 9l5-5 5 5M5 20h14",
+    user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-7 8-7s8 3 8 7",
+    users: "M9 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6M16 8a3 3 0 1 1 0 6M16.5 14c2.8.3 5 2.5 5 6",
+    check: "M5 12l5 5L20 7",
+    x: "M6 6l12 12M18 6L6 18",
+    chevronRight: "M9 6l6 6-6 6",
+    chevronLeft: "M15 6l-6 6 6 6",
+    chevronDown: "M6 9l6 6 6-6",
+    plus: "M12 5v14M5 12h14",
+    mapPin: "M12 21s7-7.5 7-12a7 7 0 1 0-14 0c0 4.5 7 12 7 12zM12 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
+    edit: "M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7M18.5 2.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z",
+    scan: "M3 7V4a1 1 0 0 1 1-1h3M21 7V4a1 1 0 0 1-1-1h-3M3 17v3a1 1 0 0 0 1 1h3M21 17v3a1 1 0 0 1-1 1h-3M3 12h18",
+    image: "M3 4h18a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 16l-5.5-5.5a1 1 0 0 0-1.4 0L8 16",
+    logout: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9",
+    bell: "M6 8a6 6 0 1 1 12 0c0 4 1.5 5.5 1.5 5.5H4.5S6 12 6 8zM9.5 17.5a2.5 2.5 0 0 0 5 0",
+    search: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3",
+    download: "M12 4v12M6 11l6 5 6-5M5 20h14",
+    sun: "M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v3M12 20v3M4.2 4.2l2 2M17.8 17.8l2 2M1 12h3M20 12h3M4.2 19.8l2-2M17.8 6.2l2-2",
+    moon: "M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z",
+    activity: "M22 12h-4l-3 9L9 3l-3 9H2",
+    info: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 8v.01M12 11v5",
+    shield: "M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-4z",
+    layers: "M12 2l9 5-9 5-9-5 9-5zM3 12l9 5 9-5M3 17l9 5 9-5",
+    trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
+    save: "M5 4h11l3 3v13H5zM8 4v6h8V4M8 14h8",
+  };
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={style}>
+      <path d={paths[name]||paths.info} stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round"/>
+    </svg>
+  );
+};
+
+/* ---------------------------------------------------------
+   SIGNATURE ELEMENT: mini odontogram strip
+   Used as a recurring brand motif (header corner, login screen)
+--------------------------------------------------------- */
+const OdontogramMark = ({size=120}) => (
+  <svg width={size} height={size*0.32} viewBox="0 0 220 70" fill="none">
+    {Array.from({length:8}).map((_,i)=>(
+      <g key={i} transform={`translate(${i*27+5},0)`}>
+        <path d="M10 8c-3 0-5 2-5.8 4.4C3.4 11 1.8 10.6 0.8 11.6c-1.4 1.4-1 3.6 0 5.2.8 1.6 1.6 3 1.8 6 .2 3 1 8 3.4 8 1.8 0 2-3.6 2.4-5.8.3-1.8 1-3 2.6-3s2.3 1.2 2.6 3c.4 2.2.6 5.8 2.4 5.8 2.4 0 3.2-5 3.4-8 .2-3 1-4.4 1.8-6 1-1.6 1.4-3.8 0-5.2-1-1-2.6-.6-3.4.8C16.8 10 14.8 8 12 8z"
+          fill="none" stroke="var(--brand)" strokeWidth="1.3" opacity={i===3||i===4? 1: 0.35}/>
+      </g>
+    ))}
+  </svg>
+);
+
+/* ---------------------------------------------------------
+   GLOBAL MOCK DATA STORE (in-memory, resets on reload)
+--------------------------------------------------------- */
+const DOCTORS_SEED = [
+  {
+    id:"doc1", role:"doctor", name:"Dra. Camila Reyes", specialty:"Ortodoncia",
+    license:"OD-44210", email:"camila.reyes@odassist.demo",
+    bio:"Especialista en ortodoncia interceptiva y ortodoncia de adultos. 12 años de práctica clínica.",
+    whatsapp:"584141122334",
+    schedule: {
+      Lunes:    [{place:"Consultorio Centro", shift:"Mañana", start:"08:00", end:"12:00", capacity:6, active:true}],
+      Martes:   [{place:"Consultorio Centro", shift:"Mañana", start:"08:00", end:"12:00", capacity:6, active:true}],
+      Miércoles:[],
+      Jueves:   [{place:"Clínica Norte", shift:"Tarde", start:"14:00", end:"18:00", capacity:5, active:true}],
+      Viernes:  [{place:"Consultorio Centro", shift:"Mañana", start:"08:00", end:"12:00", capacity:6, active:true}],
+      Sábado:   [{place:"Clínica Norte", shift:"Mañana", start:"09:00", end:"13:00", capacity:4, active:true}],
+    },
+    lugares:["Consultorio Centro","Clínica Norte"],
+    tratamientos:[
+      {id:"tr1", nombre:"Consulta de valoración"},
+      {id:"tr2", nombre:"Instalación de brackets"},
+      {id:"tr3", nombre:"Control mensual de ortodoncia"},
+      {id:"tr4", nombre:"Retiro de brackets"},
+    ],
+    tarifas:{
+      "tr1__Consultorio Centro": {costo:30, pctClinica:10},
+      "tr1__Clínica Norte": {costo:35, pctClinica:20},
+      "tr2__Consultorio Centro": {costo:600, pctClinica:15},
+      "tr2__Clínica Norte": {costo:650, pctClinica:22},
+      "tr3__Consultorio Centro": {costo:50, pctClinica:10},
+      "tr3__Clínica Norte": {costo:55, pctClinica:20},
+      "tr4__Consultorio Centro": {costo:120, pctClinica:10},
+      "tr4__Clínica Norte": {costo:130, pctClinica:20},
+    },
+    ingresos:[
+      {id:"ing1", fecha:"2026-06-23", lugar:"Consultorio Centro", pacienteId:"pat1", pacienteNombre:"Marco Andrade", tratamientoId:"tr3", tratamientoNombre:"Control mensual de ortodoncia", costo:50, pctClinica:10, hp:45},
+      {id:"ing2", fecha:"2026-06-23", lugar:"Consultorio Centro", pacienteId:"pat2", pacienteNombre:"Daniela Ferrer", tratamientoId:"tr1", tratamientoNombre:"Consulta de valoración", costo:30, pctClinica:10, hp:27},
+      {id:"ing3", fecha:"2026-06-18", lugar:"Clínica Norte", pacienteId:"pat1", pacienteNombre:"Marco Andrade", tratamientoId:"tr3", tratamientoNombre:"Control mensual de ortodoncia", costo:55, pctClinica:20, hp:44},
+    ],
+    gastos:[
+      {id:"gx1", fecha:"2026-06-23", lugar:"Consultorio Centro", concepto:"Alquiler de sillón (jornada)", monto:15},
+    ],
+  },
+  {
+    id:"doc2", role:"doctor", name:"Dra. Valentina Sosa", specialty:"Cirugía Bucomaxilofacial",
+    license:"OD-38765", email:"valentina.sosa@odassist.demo",
+    bio:"Cirujana bucomaxilofacial. Manejo de terceros molares, patología de ATM y traumatología facial.",
+    whatsapp:"584249988776",
+    schedule: {
+      Lunes:    [],
+      Martes:   [{place:"Clínica Quirúrgica Sur", shift:"Tarde", start:"13:00", end:"17:00", capacity:3, active:true}],
+      Miércoles:[{place:"Consultorio Centro", shift:"Mañana", start:"08:30", end:"12:30", capacity:4, active:true}],
+      Jueves:   [],
+      Viernes:  [{place:"Clínica Quirúrgica Sur", shift:"Tarde", start:"13:00", end:"17:00", capacity:3, active:true}],
+      Sábado:   [],
+    },
+    lugares:["Consultorio Centro","Clínica Quirúrgica Sur"],
+    tratamientos:[
+      {id:"tr5", nombre:"Extracción de tercer molar"},
+      {id:"tr6", nombre:"Consulta de valoración quirúrgica"},
+    ],
+    tarifas:{
+      "tr5__Clínica Quirúrgica Sur": {costo:400, pctClinica:25},
+      "tr6__Consultorio Centro": {costo:40, pctClinica:10},
+    },
+    ingresos:[],
+    gastos:[],
+  },
+];
+
+const DAYS = ["Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
+
+const emptyHC = {
+  filiacion:{ nombre:"", edad:"", sexo:"", identificacion:"", direccion:"", telefono:"", ocupacion:"", contactoEmergencia:"" },
+  motivoConsulta:"",
+  antecedentes:{
+    patologicos:"", alergias:"", medicamentos:"", cirugiasPrevias:"",
+    noPatologicos:[], familiares:"", tratamientoOrtoPrevio:"", ultimaVisitaDental:""
+  },
+  extraoral:{ simetriaFacial:"", perfil:"", patronFacial:"", patronRespiratorio:"", competenciaLabial:"", atm:"", ganglios:"", tonoMuscular:"" },
+  intraoral:{ higiene:"", encias:"", relacionMolar:"", relacionCanina:"", lineaMedia:"", mordida:"", overjet:"", overbite:"", apinamiento:"", diastemas:"", frenillos:"", mucosa:"", paladar:"", lengua:"" },
+  funcional:{ deglucion:"", fonacion:"", habitos:[], viaAerea:"" },
+  diagnostico:"",
+  clasificacionAngle:"",
+  planTratamiento:"",
+  clinicaTratante:"",
+  frecuenciaControlDias:"",
+  consentimiento:false,
+  archivos:[],
+  evolucion:[]
+};
+
+const PATIENTS_SEED = [
+  {
+    id:"pat1", role:"patient", name:"Marco Andrade", email:"marco.andrade@mail.demo",
+    phone:"584141122334",
+    assignedDoctorId:"doc1",
+    hc:{
+      ...JSON.parse(JSON.stringify(emptyHC)),
+      filiacion:{ nombre:"Marco Andrade", edad:"27", sexo:"Masculino", identificacion:"V-19.882.341", direccion:"Av. Los Próceres, Mérida", telefono:"0414-1122334", ocupacion:"Ingeniero civil", contactoEmergencia:"Lucía Andrade — 0424-9988776" },
+      motivoConsulta:"Quiero corregir el apiñamiento en los dientes inferiores y mejorar mi sonrisa.",
+      antecedentes:{ patologicos:"Ninguno relevante", alergias:"Penicilina", medicamentos:"Ninguno", cirugiasPrevias:"Apendicectomía (2016)", noPatologicos:["Bruxismo nocturno"], familiares:"Madre con tratamiento de ortodoncia en la adultez", tratamientoOrtoPrevio:"No", ultimaVisitaDental:"Hace 8 meses" },
+      extraoral:{ simetriaFacial:"Simétrico", perfil:"Recto", patronFacial:"Mesofacial", patronRespiratorio:"Nasal", competenciaLabial:"Competente", atm:"Sin dolor ni ruidos articulares", ganglios:"No palpables", tonoMuscular:"Normal" },
+      intraoral:{ higiene:"Buena", encias:"Sanas", relacionMolar:"Clase I bilateral", relacionCanina:"Clase I", lineaMedia:"Centrada", mordida:"Normal", overjet:"3mm", overbite:"2mm", apinamiento:"Moderado en sector anteroinferior", diastemas:"No", frenillos:"Normoinsertados", mucosa:"Sana", paladar:"Ojival leve", lengua:"Normal" },
+      funcional:{ deglucion:"Normal", fonacion:"Normal", habitos:["Bruxismo nocturno"], viaAerea:"Permeable" },
+      diagnostico:"Maloclusión Clase I con apiñamiento anteroinferior moderado.",
+      clasificacionAngle:"Clase I",
+      planTratamiento:"Ortodoncia fija con posible IPR en sector anteroinferior. Duración estimada 18 meses.",
+      clinicaTratante:"Consultorio Centro",
+      frecuenciaControlDias:"28",
+      consentimiento:true,
+      archivos:[
+        {id:"f1", tipo:"Radiografía panorámica", nombre:"panoramica_2026-02-10.jpg", fecha:"2026-02-10"},
+        {id:"f2", tipo:"Historia física antigua", nombre:"historia_previa_escaneada.pdf", fecha:"2026-02-10"},
+      ],
+      evolucion:[
+        {id:"e1", fecha:"2026-02-15", doctor:"Dra. Camila Reyes", nota:"Primera consulta. Se solicitan modelos de estudio y fotografías clínicas."},
+        {id:"e2", fecha:"2026-05-20", doctor:"Dra. Camila Reyes", nota:"Control de ortodoncia. Buena evolución, ligero apiñamiento residual."},
+      ]
+    }
+  },
+  {
+    id:"pat2", role:"patient", name:"Daniela Ferrer", email:"daniela.ferrer@mail.demo",
+    phone:"584125544332",
+    assignedDoctorId:"doc1",
+    hc:{
+      ...JSON.parse(JSON.stringify(emptyHC)),
+      filiacion:{ nombre:"Daniela Ferrer", edad:"34", sexo:"Femenino", identificacion:"V-15.220.987", direccion:"Urb. La Pradera, Mérida", telefono:"0426-5544332", ocupacion:"Docente", contactoEmergencia:"Pedro Ferrer — 0412-3344556" },
+      motivoConsulta:"Dolor leve en la articulación al masticar y deseo de alinear dientes superiores.",
+      diagnostico:"Pendiente por completar examen clínico.",
+      clinicaTratante:"Consultorio Centro",
+      frecuenciaControlDias:"30",
+      consentimiento:false,
+      archivos:[],
+      evolucion:[
+        {id:"e1", fecha:"2026-05-15", doctor:"Dra. Camila Reyes", nota:"Consulta de valoración inicial."},
+      ]
+    }
+  },
+  {
+    id:"pat3", role:"patient", name:"Rubén Castillo", email:"ruben.castillo@mail.demo",
+    phone:"584161234567",
+    assignedDoctorId:"doc1",
+    hc:{
+      ...JSON.parse(JSON.stringify(emptyHC)),
+      filiacion:{ nombre:"Rubén Castillo", edad:"41", sexo:"Masculino", identificacion:"V-12.334.556", direccion:"Av. Urdaneta, Mérida", telefono:"0416-1234567", ocupacion:"Comerciante", contactoEmergencia:"Ana Castillo — 0414-7766554" },
+      motivoConsulta:"Continuar tratamiento de ortodoncia ya iniciado.",
+      diagnostico:"Maloclusión Clase II división 1.",
+      clasificacionAngle:"Clase II",
+      planTratamiento:"Ortodoncia fija con elásticos intermaxilares.",
+      clinicaTratante:"Clínica Norte",
+      frecuenciaControlDias:"21",
+      consentimiento:true,
+      archivos:[],
+      evolucion:[
+        {id:"e1", fecha:"2026-05-10", doctor:"Dra. Camila Reyes", nota:"Ajuste de arco y colocación de elásticos."},
+      ]
+    }
+  },
+];
+
+const HABITOS_OPTS = ["Bruxismo nocturno","Onicofagia","Succión digital","Respiración bucal","Morder objetos","Masticación unilateral"];
+
+/* ---------------------------------------------------------
+   SMALL UI PRIMITIVES
+--------------------------------------------------------- */
+const Field = ({label, children, hint}) => (
+  <label style={{display:"block", marginBottom:18}}>
+    <span style={{display:"block", fontSize:13, fontWeight:600, color:"var(--ink-soft)", marginBottom:6, letterSpacing:"0.01em"}}>{label}</span>
+    {children}
+    {hint && <span style={{display:"block", fontSize:12, color:"var(--ink-soft)", marginTop:5}}>{hint}</span>}
+  </label>
+);
+
+const inputStyle = {
+  width:"100%", padding:"11px 13px", borderRadius:8, border:"1px solid var(--line)",
+  background:"var(--paper-raised)", fontSize:14.5, color:"var(--ink)", outline:"none",
+  transition:"border-color .15s"
+};
+
+const TextInput = (props) => (
+  <input {...props} className="focus-ring" style={{...inputStyle, ...(props.style||{})}}
+    onFocus={e=>e.target.style.borderColor="var(--brand)"} onBlur={e=>e.target.style.borderColor="var(--line)"}/>
+);
+const TextArea = (props) => (
+  <textarea {...props} className="focus-ring" rows={props.rows||3} style={{...inputStyle, resize:"vertical", lineHeight:1.5, ...(props.style||{})}}
+    onFocus={e=>e.target.style.borderColor="var(--brand)"} onBlur={e=>e.target.style.borderColor="var(--line)"}/>
+);
+const Select = ({children, ...props}) => (
+  <select {...props} className="focus-ring" style={{...inputStyle, appearance:"none", backgroundImage:"none", cursor:"pointer"}}
+    onFocus={e=>e.target.style.borderColor="var(--brand)"} onBlur={e=>e.target.style.borderColor="var(--line)"}>
+    {children}
+  </select>
+);
+
+const Button = ({variant="primary", size="md", children, icon, style={}, ...props}) => {
+  const sizes = { sm:{padding:"7px 13px", fontSize:13}, md:{padding:"11px 18px", fontSize:14.5}, lg:{padding:"14px 24px", fontSize:15.5} };
+  const variants = {
+    primary:{background:"var(--brand)", color:"#fff", border:"1px solid var(--brand)"},
+    coral:{background:"var(--coral)", color:"#fff", border:"1px solid var(--coral)"},
+    ghost:{background:"transparent", color:"var(--brand)", border:"1px solid var(--line)"},
+    subtle:{background:"var(--brand-tint)", color:"var(--brand-deep)", border:"1px solid transparent"},
+    danger:{background:"transparent", color:"var(--danger)", border:"1px solid var(--line)"},
+  };
+  return (
+    <button {...props} className="focus-ring" style={{
+      display:"inline-flex", alignItems:"center", gap:8, borderRadius:8, fontWeight:600,
+      letterSpacing:"0.01em", transition:"transform .12s, opacity .12s", ...sizes[size], ...variants[variant], ...style
+    }}
+    onMouseDown={e=>e.currentTarget.style.transform="scale(0.97)"}
+    onMouseUp={e=>e.currentTarget.style.transform="scale(1)"}
+    onMouseLeave={e=>e.currentTarget.style.transform="scale(1)"}
+    >
+      {icon && <Icon name={icon} size={16}/>}
+      {children}
+    </button>
+  );
+};
+
+const Pill = ({children, tone="default"}) => {
+  const tones = {
+    default:{background:"var(--line-soft)", color:"var(--ink-soft)"},
+    brand:{background:"var(--brand-tint)", color:"var(--brand-deep)"},
+    coral:{background:"var(--coral-tint)", color:"var(--coral-deep)"},
+    ok:{background:"#E5F1E8", color:"var(--ok)"},
+    danger:{background:"#F5E2DD", color:"var(--danger)"},
+  };
+  return <span style={{...tones[tone], fontSize:12, fontWeight:600, padding:"4px 10px", borderRadius:20, letterSpacing:"0.02em"}}>{children}</span>;
+};
+
+const SectionCard = ({num, title, subtitle, children, defaultOpen=true}) => {
+  const [open,setOpen] = useState(defaultOpen);
+  return (
+    <div style={{background:"var(--paper-raised)", border:"1px solid var(--line-soft)", borderRadius:14, marginBottom:16, overflow:"hidden"}}>
+      <button onClick={()=>setOpen(!open)} style={{
+        width:"100%", display:"flex", alignItems:"center", gap:14, padding:"18px 20px", background:"transparent",
+        border:"none", textAlign:"left"
+      }}>
+        <span className="mono" style={{
+          fontSize:12, color:"var(--brand)", border:"1px solid var(--brand)", borderRadius:6,
+          width:28, height:28, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0
+        }}>{num}</span>
+        <span style={{flex:1}}>
+          <span style={{display:"block", fontFamily:"'Fraunces',serif", fontSize:17, fontWeight:600}}>{title}</span>
+          {subtitle && <span style={{display:"block", fontSize:12.5, color:"var(--ink-soft)", marginTop:2}}>{subtitle}</span>}
+        </span>
+        <Icon name={open?"chevronDown":"chevronRight"} size={18} color="var(--ink-soft)"/>
+      </button>
+      {open && <div style={{padding:"0 22px 22px"}}>{children}</div>}
+    </div>
+  );
+};
+
+/* ---------------------------------------------------------
+   APP SHELL
+--------------------------------------------------------- */
+function TopBar({user, onLogout, onNav}){
+  return (
+    <div style={{
+      display:"flex", alignItems:"center", justifyContent:"space-between",
+      padding:"16px 28px", borderBottom:"1px solid var(--line-soft)", background:"var(--paper-raised)",
+      position:"sticky", top:0, zIndex:30
+    }}>
+      <div style={{display:"flex", alignItems:"center", gap:12, cursor:"pointer"}} onClick={()=>onNav("home")}>
+        <div style={{
+          width:36, height:36, borderRadius:9, background:"var(--brand)",
+          display:"flex", alignItems:"center", justifyContent:"center"
+        }}>
+          <Icon name="tooth" size={20} color="#fff" strokeWidth={1.6}/>
+        </div>
+        <span style={{fontFamily:"'Fraunces',serif", fontSize:20, fontWeight:600, letterSpacing:"-0.01em"}}>OdAssist</span>
+      </div>
+      {user && (
+        <div style={{display:"flex", alignItems:"center", gap:18}}>
+          <div style={{textAlign:"right"}}>
+            <div style={{fontSize:13.5, fontWeight:600}}>{user.name}</div>
+            <div style={{fontSize:11.5, color:"var(--ink-soft)"}}>{user.role==="doctor"? user.specialty : "Paciente"}</div>
+          </div>
+          <div style={{
+            width:36, height:36, borderRadius:"50%", background:"var(--brand-tint)", color:"var(--brand-deep)",
+            display:"flex", alignItems:"center", justifyContent:"center", fontWeight:700, fontSize:14
+          }}>{user.name.split(" ").map(p=>p[0]).slice(0,2).join("")}</div>
+          <button onClick={onLogout} className="focus-ring" title="Cerrar sesión" style={{background:"transparent", border:"none", color:"var(--ink-soft)", display:"flex"}}>
+            <Icon name="logout" size={19}/>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------
+   LOGIN / LANDING
+--------------------------------------------------------- */
+function LoginView({onLogin}){
+  const [mode, setMode] = useState("login"); // login | register
+  const [role, setRole] = useState("patient");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [specialty, setSpecialty] = useState("Ortodoncia");
+
+  const demoLogin = (id) => {
+    const all = [...DOCTORS_SEED, ...PATIENTS_SEED];
+    const u = all.find(u=>u.id===id);
+    onLogin(u);
+  };
+
+  const handleRegister = (e) => {
+    e.preventDefault();
+    if(!name || !email) return;
+    if(role==="patient"){
+      const newUser = { id:"pat_new_"+Date.now(), role:"patient", name, email, assignedDoctorId:null, hc: JSON.parse(JSON.stringify(emptyHC)) };
+      newUser.hc.filiacion.nombre = name;
+      onLogin(newUser, true);
+    } else {
+      const newUser = { id:"doc_new_"+Date.now(), role:"doctor", name, email, specialty, license:"Por verificar",
+        bio:"", schedule: Object.fromEntries(DAYS.map(d=>[d,[]])) };
+      onLogin(newUser, true);
+    }
+  };
+
+  return (
+    <div style={{minHeight:"100vh", display:"flex"}}>
+      {/* left brand panel */}
+      <div style={{
+        flex:"0 0 42%", background:"var(--brand)", color:"#fff", padding:"56px 48px",
+        display:"flex", flexDirection:"column", justifyContent:"space-between", position:"relative", overflow:"hidden"
+      }}>
+        <div style={{position:"absolute", bottom:-30, right:-30, opacity:0.15, transform:"rotate(6deg)"}}>
+          <OdontogramMark size={340}/>
+        </div>
+        <div>
+          <div style={{display:"flex", alignItems:"center", gap:12, marginBottom:64}}>
+            <div style={{width:38, height:38, borderRadius:9, background:"rgba(255,255,255,0.12)", display:"flex", alignItems:"center", justifyContent:"center"}}>
+              <Icon name="tooth" size={21} color="#fff"/>
+            </div>
+            <span style={{fontFamily:"'Fraunces',serif", fontSize:22, fontWeight:600}}>OdAssist</span>
+          </div>
+          <h1 style={{fontSize:"clamp(32px,4vw,46px)", lineHeight:1.08, fontWeight:600, margin:"0 0 22px"}}>
+            La ficha clínica<br/>y la agenda,<br/>en un solo lugar.
+          </h1>
+          <p style={{fontSize:15.5, lineHeight:1.6, color:"rgba(255,255,255,0.82)", maxWidth:380}}>
+            Historia clínica completa para ortodoncia y cirugía bucomaxilofacial, con radiografías,
+            tomografías y agenda en tiempo real entre doctoras y pacientes.
+          </p>
+        </div>
+        <div style={{display:"flex", gap:28, position:"relative", zIndex:2}}>
+          <div>
+            <div className="mono" style={{fontSize:26, fontWeight:500}}>02</div>
+            <div style={{fontSize:12.5, color:"rgba(255,255,255,0.7)", marginTop:2}}>especialidades<br/>integradas</div>
+          </div>
+          <div>
+            <div className="mono" style={{fontSize:26, fontWeight:500}}>11</div>
+            <div style={{fontSize:12.5, color:"rgba(255,255,255,0.7)", marginTop:2}}>secciones de<br/>historia clínica</div>
+          </div>
+          <div>
+            <div className="mono" style={{fontSize:26, fontWeight:500}}>Lun–Sáb</div>
+            <div style={{fontSize:12.5, color:"rgba(255,255,255,0.7)", marginTop:2}}>agenda<br/>semanal</div>
+          </div>
+        </div>
+      </div>
+
+      {/* right form panel */}
+      <div style={{flex:1, display:"flex", alignItems:"center", justifyContent:"center", padding:32}}>
+        <div style={{width:"100%", maxWidth:420}} className="anim-in">
+          <div style={{display:"flex", gap:4, background:"var(--line-soft)", borderRadius:10, padding:4, marginBottom:32}}>
+            {["login","register"].map(m=>(
+              <button key={m} onClick={()=>setMode(m)} className="focus-ring" style={{
+                flex:1, padding:"9px 0", borderRadius:7, border:"none", fontWeight:600, fontSize:13.5,
+                background:mode===m? "var(--paper-raised)":"transparent",
+                color:mode===m? "var(--ink)":"var(--ink-soft)",
+                boxShadow:mode===m? "0 1px 3px rgba(0,0,0,0.08)":"none"
+              }}>{m==="login"?"Iniciar sesión":"Crear cuenta"}</button>
+            ))}
+          </div>
+
+          {mode==="login" ? (
+            <div>
+              <h2 style={{fontSize:24, marginBottom:6}}>Bienvenido de nuevo</h2>
+              <p style={{fontSize:13.5, color:"var(--ink-soft)", marginBottom:28}}>Entra para ver tu historia clínica o tu agenda.</p>
+
+              <div style={{marginBottom:10, fontSize:12.5, fontWeight:600, color:"var(--ink-soft)", textTransform:"uppercase", letterSpacing:"0.04em"}}>Cuentas de demostración</div>
+              <div style={{display:"flex", flexDirection:"column", gap:10}}>
+                <DemoCard onClick={()=>demoLogin("pat1")} icon="user" title="Marco Andrade" sub="Paciente — historia clínica avanzada" />
+                <DemoCard onClick={()=>demoLogin("pat2")} icon="user" title="Daniela Ferrer" sub="Paciente — historia clínica incompleta" />
+                <DemoCard onClick={()=>demoLogin("doc1")} icon="shield" title="Dra. Camila Reyes" sub="Odontóloga — Ortodoncia" />
+                <DemoCard onClick={()=>demoLogin("doc2")} icon="shield" title="Dra. Valentina Sosa" sub="Odontóloga — Cirugía Bucomaxilofacial" />
+              </div>
+            </div>
+          ) : (
+            <form onSubmit={handleRegister}>
+              <h2 style={{fontSize:24, marginBottom:6}}>Crea tu cuenta</h2>
+              <p style={{fontSize:13.5, color:"var(--ink-soft)", marginBottom:24}}>Elige el tipo de perfil para continuar.</p>
+
+              <div style={{display:"flex", gap:10, marginBottom:22}}>
+                {[{k:"patient",label:"Soy paciente",icon:"user"},{k:"doctor",label:"Soy odontólogo",icon:"shield"}].map(r=>(
+                  <button type="button" key={r.k} onClick={()=>setRole(r.k)} className="focus-ring" style={{
+                    flex:1, padding:"14px 10px", borderRadius:10, cursor:"pointer",
+                    border: role===r.k? "1.5px solid var(--brand)" : "1px solid var(--line)",
+                    background: role===r.k? "var(--brand-tint)" : "var(--paper-raised)",
+                    display:"flex", flexDirection:"column", alignItems:"center", gap:6
+                  }}>
+                    <Icon name={r.icon} size={20} color={role===r.k?"var(--brand-deep)":"var(--ink-soft)"}/>
+                    <span style={{fontSize:13, fontWeight:600, color:role===r.k?"var(--brand-deep)":"var(--ink-soft)"}}>{r.label}</span>
+                  </button>
+                ))}
+              </div>
+
+              <Field label="Nombre completo">
+                <TextInput value={name} onChange={e=>setName(e.target.value)} placeholder="Ej. Ana Pérez" required/>
+              </Field>
+              <Field label="Correo electrónico">
+                <TextInput type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="tucorreo@ejemplo.com" required/>
+              </Field>
+              {role==="doctor" && (
+                <Field label="Especialidad">
+                  <Select value={specialty} onChange={e=>setSpecialty(e.target.value)}>
+                    <option>Ortodoncia</option>
+                    <option>Cirugía Bucomaxilofacial</option>
+                  </Select>
+                </Field>
+              )}
+              <Button type="submit" variant="coral" size="lg" style={{width:"100%", justifyContent:"center", marginTop:8}}>
+                Crear cuenta <Icon name="chevronRight" size={16} color="#fff"/>
+              </Button>
+            </form>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DemoCard({onClick, icon, title, sub}){
+  return (
+    <button onClick={onClick} className="focus-ring" style={{
+      display:"flex", alignItems:"center", gap:13, padding:"13px 14px", borderRadius:11,
+      border:"1px solid var(--line)", background:"var(--paper-raised)", textAlign:"left"
+    }}
+    onMouseEnter={e=>e.currentTarget.style.borderColor="var(--brand)"}
+    onMouseLeave={e=>e.currentTarget.style.borderColor="var(--line)"}
+    >
+      <div style={{width:34, height:34, borderRadius:8, background:"var(--brand-tint)", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0}}>
+        <Icon name={icon} size={17} color="var(--brand-deep)"/>
+      </div>
+      <div style={{flex:1}}>
+        <div style={{fontSize:13.5, fontWeight:600}}>{title}</div>
+        <div style={{fontSize:12, color:"var(--ink-soft)"}}>{sub}</div>
+      </div>
+      <Icon name="chevronRight" size={16} color="var(--ink-soft)"/>
+    </button>
+  );
+}
+
+/* ---------------------------------------------------------
+   PATIENT: DASHBOARD
+--------------------------------------------------------- */
+function PatientDashboard({patient, doctors, appointments, onNav}){
+  const doctor = doctors.find(d=>d.id===patient.assignedDoctorId);
+  const myAppts = appointments.filter(a=>a.patientId===patient.id);
+  const upcoming = myAppts.filter(a=>a.status!=="cancelada").sort((a,b)=>a.date.localeCompare(b.date));
+  const hcCompleteness = computeHCCompleteness(patient.hc);
+
+  return (
+    <div style={{maxWidth:960, margin:"0 auto", padding:"36px 28px 80px"}} className="anim-in">
+      <div style={{display:"flex", justifyContent:"space-between", alignItems:"flex-end", marginBottom:28, flexWrap:"wrap", gap:16}}>
+        <div>
+          <div style={{fontSize:13, color:"var(--ink-soft)", marginBottom:4}}>Hola,</div>
+          <h1 style={{fontSize:30, margin:0}}>{patient.name.split(" ")[0]}</h1>
+        </div>
+        <Button variant="coral" icon="calendar" onClick={()=>onNav("book")}>Agendar consulta</Button>
+      </div>
+
+      <div style={{display:"grid", gridTemplateColumns:"1.3fr 1fr", gap:18, marginBottom:18}}>
+        <div style={{background:"var(--paper-raised)", border:"1px solid var(--line-soft)", borderRadius:16, padding:24}}>
+          <div style={{display:"flex", justifyContent:"space-between", alignItems:"flex-start"}}>
+            <div>
+              <div style={{fontSize:12.5, fontWeight:600, color:"var(--ink-soft)", textTransform:"uppercase", letterSpacing:"0.04em", marginBottom:6}}>Tu historia clínica</div>
+              <div style={{fontSize:22, fontFamily:"'Fraunces',serif", fontWeight:600}}>{hcCompleteness}% completa</div>
+            </div>
+            <Icon name="file" size={26} color="var(--brand)"/>
+          </div>
+          <div style={{height:8, background:"var(--line-soft)", borderRadius:6, margin:"16px 0 18px", overflow:"hidden"}}>
+            <div style={{height:"100%", width:hcCompleteness+"%", background:"var(--brand)", borderRadius:6, transition:"width .4s"}}/>
+          </div>
+          <p style={{fontSize:13.5, color:"var(--ink-soft)", margin:"0 0 16px", lineHeight:1.5}}>
+            {hcCompleteness < 100
+              ? "Completa tu ficha clínica antes de tu próxima cita para que tu doctora tenga toda la información."
+              : "Tu ficha está completa. Tu doctora puede revisarla en cualquier momento."}
+          </p>
+          <Button variant="ghost" size="sm" icon="edit" onClick={()=>onNav("hc-edit")}>Continuar mi historia clínica</Button>
+        </div>
+
+        <div style={{background:"var(--brand)", borderRadius:16, padding:24, color:"#fff", display:"flex", flexDirection:"column", justifyContent:"space-between"}}>
+          <div>
+            <div style={{fontSize:12.5, fontWeight:600, color:"rgba(255,255,255,0.75)", textTransform:"uppercase", letterSpacing:"0.04em", marginBottom:8}}>Tu odontóloga</div>
+            {doctor ? (
+              <>
+                <div style={{fontSize:18, fontFamily:"'Fraunces',serif", fontWeight:600}}>{doctor.name}</div>
+                <div style={{fontSize:13, color:"rgba(255,255,255,0.8)", marginTop:2}}>{doctor.specialty}</div>
+              </>
+            ) : <div style={{fontSize:14, color:"rgba(255,255,255,0.85)"}}>Aún no tienes una doctora asignada.</div>}
+          </div>
+          <Button variant="ghost" size="sm" style={{borderColor:"rgba(255,255,255,0.4)", color:"#fff", marginTop:18}} onClick={()=>onNav("book")}>
+            Ver disponibilidad <Icon name="chevronRight" size={14} color="#fff"/>
+          </Button>
+        </div>
+      </div>
+
+      <div style={{background:"var(--paper-raised)", border:"1px solid var(--line-soft)", borderRadius:16, padding:"22px 24px"}}>
+        <div style={{display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:16}}>
+          <h3 style={{fontSize:17, margin:0}}>Próximas citas</h3>
+          <Pill tone="default">{upcoming.length} {upcoming.length===1?"cita":"citas"}</Pill>
+        </div>
+        {upcoming.length===0 ? (
+          <EmptyState icon="calendar" text="No tienes citas agendadas todavía." actionLabel="Agendar mi primera cita" onAction={()=>onNav("book")}/>
+        ) : (
+          <div style={{display:"flex", flexDirection:"column", gap:10}}>
+            {upcoming.map(a=>(
+              <div key={a.id} style={{display:"flex", alignItems:"center", gap:16, padding:"14px 16px", border:"1px solid var(--line-soft)", borderRadius:12}}>
+                <div className="mono" style={{textAlign:"center", flexShrink:0}}>
+                  <div style={{fontSize:11, color:"var(--ink-soft)"}}>{a.date.split("-")[1]}/{a.date.split("-")[2]}</div>
+                  <div style={{fontSize:15, fontWeight:600}}>{a.time}</div>
+                </div>
+                <div style={{flex:1}}>
+                  <div style={{fontSize:14, fontWeight:600}}>{doctors.find(d=>d.id===a.doctorId)?.name}</div>
+                  <div style={{fontSize:12.5, color:"var(--ink-soft)", display:"flex", alignItems:"center", gap:5, marginTop:2}}>
+                    <Icon name="mapPin" size={12} color="var(--ink-soft)"/>{a.place}
+                  </div>
+                </div>
+                <StatusPill status={a.status}/>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function StatusPill({status}){
+  const map = {
+    pendiente:{tone:"coral", label:"Pendiente"},
+    confirmada:{tone:"ok", label:"Confirmada"},
+    completada:{tone:"brand", label:"Completada"},
+    cancelada:{tone:"danger", label:"Cancelada"},
+    "no asistió":{tone:"danger", label:"No asistió"},
+  };
+  const s = map[status]||map.pendiente;
+  return <Pill tone={s.tone}>{s.label}</Pill>;
+}
+
+function EmptyState({icon, text, actionLabel, onAction}){
+  return (
+    <div style={{textAlign:"center", padding:"36px 16px"}}>
+      <div style={{
+        width:52, height:52, borderRadius:"50%", background:"var(--line-soft)", margin:"0 auto 14px",
+        display:"flex", alignItems:"center", justifyContent:"center"
+      }}>
+        <Icon name={icon} size={24} color="var(--ink-soft)"/>
+      </div>
+      <p style={{fontSize:14, color:"var(--ink-soft)", margin:"0 0 16px"}}>{text}</p>
+      {actionLabel && <Button variant="subtle" size="sm" onClick={onAction}>{actionLabel}</Button>}
+    </div>
+  );
+}
+
+function computeHCCompleteness(hc){
+  let total=0, filled=0;
+  const checkObj = (o) => { Object.values(o).forEach(v=>{ total++; if(Array.isArray(v)? v.length>0 : (v && v.toString().trim()!=="")) filled++; }); };
+  checkObj(hc.filiacion);
+  total++; if(hc.motivoConsulta.trim()) filled++;
+  checkObj(hc.antecedentes);
+  checkObj(hc.extraoral);
+  checkObj(hc.intraoral);
+  checkObj(hc.funcional);
+  total++; if(hc.diagnostico.trim()) filled++;
+  total++; if(hc.planTratamiento.trim()) filled++;
+  total++; if(hc.consentimiento) filled++;
+  total++; if(hc.archivos.length>0) filled++;
+  return Math.round((filled/total)*100);
+}
+
+const TODAY = new Date(2026,5,28); // fixed "today" for demo determinism: June 28, 2026
+const daysBetween = (dateStr) => Math.floor((TODAY - new Date(dateStr+"T00:00:00")) / (1000*60*60*24));
+
+// Returns list of { patient, lastVisitDate, daysSince, frequency, overdue } for a doctor's patients
+function computeRecallList(doctor, patients, appointments){
+  const myPatients = patients.filter(p=>p.assignedDoctorId===doctor.id);
+  return myPatients.map(p=>{
+    const pastVisits = appointments
+      .filter(a=>a.patientId===p.id && a.doctorId===doctor.id && a.status==="completada" && a.asistio)
+      .sort((a,b)=>b.date.localeCompare(a.date));
+    const lastVisit = pastVisits[0];
+    const freq = parseInt(p.hc.frecuenciaControlDias || "28") || 28;
+    if(!lastVisit){
+      return { patient:p, lastVisitDate:null, daysSince:null, frequency:freq, overdue:false };
+    }
+    const daysSince = daysBetween(lastVisit.date);
+    return { patient:p, lastVisitDate:lastVisit.date, daysSince, frequency:freq, overdue: daysSince > freq };
+  }).filter(r=>r.overdue);
+}
+
+function buildWhatsAppMessage(doctor, patient, daysSince){
+  const text = `Hola ${patient.name.split(" ")[0]}, le escribimos de parte de ${doctor.name} (${doctor.specialty}). Notamos que han pasado ${daysSince} días desde su última consulta. Le recomendamos agendar su control para continuar su tratamiento sin contratiempos. Puede reservar su cita directamente desde OdAssist. ¡Gracias!`;
+  return text;
+}
+
+function waLink(phone, message){
+  const clean = (phone||"").replace(/[^\d]/g,"");
+  return `https://wa.me/${clean}?text=${encodeURIComponent(message)}`;
+}
+
+// Financial helpers
+function filterIngresosByRange(ingresos, range){
+  if(range==="all") return ingresos;
+  const days = range==="week"?7: range==="month"?30: range==="year"?365: 36500;
+  return ingresos.filter(i=> daysBetween(i.fecha) <= days);
+}
+function sumIngresos(list){ return list.reduce((s,i)=>s+i.hp,0); }
+function sumCosto(list){ return list.reduce((s,i)=>s+i.costo,0); }
+function groupByLugar(list){
+  const g = {};
+  list.forEach(i=>{ g[i.lugar] = (g[i.lugar]||0) + i.hp; });
+  return Object.entries(g).sort((a,b)=>b[1]-a[1]);
+}
+function groupByDate(ingresos, gastos){
+  const g = {};
+  ingresos.forEach(i=>{
+    g[i.fecha] = g[i.fecha] || {fecha:i.fecha, ingresoHP:0, costoTotal:0, gastos:0, items:[]};
+    g[i.fecha].ingresoHP += i.hp;
+    g[i.fecha].costoTotal += i.costo;
+    g[i.fecha].items.push(i);
+  });
+  gastos.forEach(x=>{
+    g[x.fecha] = g[x.fecha] || {fecha:x.fecha, ingresoHP:0, costoTotal:0, gastos:0, items:[]};
+    g[x.fecha].gastos += x.monto;
+  });
+  return Object.values(g).sort((a,b)=>b.fecha.localeCompare(a.fecha));
+}
+function exportToCSV(rows, filename){
+  const csv = rows.map(r=>r.map(c=>{
+    const s = (c===null||c===undefined)? "" : c.toString();
+    return /[,"\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s;
+  }).join(",")).join("\n");
+  const blob = new Blob(["\uFEFF"+csv], {type:"text/csv;charset=utf-8;"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+/* ---------------------------------------------------------
+   PATIENT: BOOK APPOINTMENT
+--------------------------------------------------------- */
+function BookAppointment({patient, doctors, appointments, onBook, onNav}){
+  const [selectedDoctorId, setSelectedDoctorId] = useState(patient.assignedDoctorId || doctors[0]?.id);
+  const doctor = doctors.find(d=>d.id===selectedDoctorId);
+  const [selectedSlot, setSelectedSlot] = useState(null);
+
+  // Generate next 3 weeks of available slots based on doctor's weekly schedule + capacity
+  const slots = useMemo(()=>{
+    if(!doctor) return [];
+    const result = [];
+    const today = new Date(2026,5,28); // June 28, 2026 fixed "today" for demo determinism
+    const lockedClinic = patient.hc?.clinicaTratante;
+    for(let i=1;i<=21;i++){
+      const d = new Date(today); d.setDate(today.getDate()+i);
+      const dayName = DAYS[(d.getDay()+6)%7]; // Mon=0
+      if(dayName==="Domingo") continue;
+      const sessions = doctor.schedule[dayName]||[];
+      sessions.forEach(sess=>{
+        if(!sess.active) return;
+        if(lockedClinic && sess.place !== lockedClinic) return; // patient locked to one clinic
+        const dateStr = d.toISOString().slice(0,10);
+        const bookedCount = appointments.filter(a=>a.doctorId===doctor.id && a.date===dateStr && a.place===sess.place && a.status!=="cancelada").length;
+        const remaining = sess.capacity - bookedCount;
+        if(remaining>0){
+          result.push({ date:dateStr, dayName, place:sess.place, shift:sess.shift, start:sess.start, end:sess.end, remaining, capacity:sess.capacity });
+        }
+      });
+    }
+    return result;
+  },[doctor, appointments, patient.hc?.clinicaTratante]);
+
+  const groupedByDate = useMemo(()=>{
+    const g = {};
+    slots.forEach(s=>{ (g[s.date] = g[s.date]||[]).push(s); });
+    return Object.entries(g).sort(([a],[b])=>a.localeCompare(b));
+  },[slots]);
+
+  return (
+    <div style={{maxWidth:880, margin:"0 auto", padding:"32px 28px 90px"}} className="anim-in">
+      <button onClick={()=>onNav("home")} className="focus-ring" style={{display:"flex", alignItems:"center", gap:6, background:"none", border:"none", color:"var(--ink-soft)", fontSize:13.5, marginBottom:18, padding:0}}>
+        <Icon name="chevronLeft" size={15}/> Volver
+      </button>
+      <h1 style={{fontSize:28, marginBottom:6}}>Agendar consulta</h1>
+      <p style={{fontSize:14, color:"var(--ink-soft)", marginBottom:18}}>Solo se muestran los horarios que la doctora dejó disponibles.</p>
+
+      {patient.hc?.clinicaTratante && (
+        <div style={{display:"flex", alignItems:"center", gap:8, marginBottom:22, padding:"11px 16px", background:"var(--brand-tint)", borderRadius:10}}>
+          <Icon name="mapPin" size={16} color="var(--brand-deep)"/>
+          <span style={{fontSize:12.5, color:"var(--brand-deep)"}}>
+            Tu historia clínica está asociada a <strong>{patient.hc.clinicaTratante}</strong>. Solo puedes agendar citas en esa sede.
+          </span>
+        </div>
+      )}
+
+      <div style={{display:"flex", gap:10, marginBottom:26, flexWrap:"wrap"}}>
+        {doctors.map(d=>(
+          <button key={d.id} onClick={()=>{setSelectedDoctorId(d.id); setSelectedSlot(null);}} className="focus-ring" style={{
+            display:"flex", alignItems:"center", gap:10, padding:"10px 16px", borderRadius:11, textAlign:"left",
+            border: selectedDoctorId===d.id? "1.5px solid var(--brand)":"1px solid var(--line)",
+            background: selectedDoctorId===d.id? "var(--brand-tint)":"var(--paper-raised)"
+          }}>
+            <div style={{width:30,height:30,borderRadius:"50%",background:"var(--paper-raised)",border:"1px solid var(--line)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:700,color:"var(--brand-deep)"}}>
+              {d.name.split(" ").slice(-1)[0][0]}
+            </div>
+            <div>
+              <div style={{fontSize:13.5, fontWeight:600}}>{d.name}</div>
+              <div style={{fontSize:11.5, color:"var(--ink-soft)"}}>{d.specialty}</div>
+            </div>
+          </button>
+        ))}
+      </div>
+
+      {groupedByDate.length===0 ? (
+        <EmptyState icon="calendar" text="Esta doctora no tiene cupos disponibles en las próximas 3 semanas."/>
+      ) : (
+        <div style={{display:"flex", flexDirection:"column", gap:14}}>
+          {groupedByDate.map(([date, daySlots])=>{
+            const d = new Date(date+"T00:00:00");
+            const label = d.toLocaleDateString("es-ES",{weekday:"long", day:"numeric", month:"long"});
+            return (
+              <div key={date} style={{background:"var(--paper-raised)", border:"1px solid var(--line-soft)", borderRadius:14, padding:"16px 18px"}}>
+                <div style={{fontSize:13.5, fontWeight:600, marginBottom:12, textTransform:"capitalize"}}>{label}</div>
+                <div style={{display:"flex", flexWrap:"wrap", gap:10}}>
+                  {daySlots.map((s,idx)=>{
+                    const isSelected = selectedSlot && selectedSlot.date===s.date && selectedSlot.place===s.place && selectedSlot.start===s.start;
+                    return (
+                      <button key={idx} onClick={()=>setSelectedSlot(s)} className="focus-ring" style={{
+                        padding:"10px 14px", borderRadius:10, textAlign:"left", minWidth:160,
+                        border: isSelected? "1.5px solid var(--coral)":"1px solid var(--line)",
+                        background: isSelected? "var(--coral-tint)":"var(--paper)"
+                      }}>
+                        <div className="mono" style={{fontSize:13.5, fontWeight:600}}>{s.start} – {s.end}</div>
+                        <div style={{fontSize:11.5, color:"var(--ink-soft)", display:"flex", alignItems:"center", gap:4, marginTop:3}}>
+                          <Icon name="mapPin" size={11} color="var(--ink-soft)"/>{s.place}
+                        </div>
+                        <div style={{fontSize:11, color:"var(--ok)", marginTop:3, fontWeight:600}}>{s.remaining} de {s.capacity} cupos libres</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {selectedSlot && (
+        <div style={{
+          position:"fixed", bottom:0, left:0, right:0, background:"var(--paper-raised)",
+          borderTop:"1px solid var(--line-soft)", padding:"16px 28px", display:"flex", alignItems:"center",
+          justifyContent:"space-between", boxShadow:"0 -8px 24px rgba(0,0,0,0.06)", zIndex:20
+        }}>
+          <div>
+            <div style={{fontSize:13, color:"var(--ink-soft)"}}>Has seleccionado</div>
+            <div style={{fontSize:15, fontWeight:600}}>
+              {new Date(selectedSlot.date+"T00:00:00").toLocaleDateString("es-ES",{weekday:"long", day:"numeric", month:"long"})} · {selectedSlot.start} · {selectedSlot.place}
+            </div>
+          </div>
+          <Button variant="coral" icon="check" onClick={()=>{ onBook(doctor.id, selectedSlot); setSelectedSlot(null); }}>Confirmar cita</Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------
+   CLINICAL HISTORY FORM (shared by patient self-edit & doctor edit)
+--------------------------------------------------------- */
+function ClinicalHistoryForm({hc, setHc, readOnlyIdentity=false, doctorView=false, onUploadFile, onAddEvolution, doctorName, lugaresDisponibles=[]}){
+  const update = (section, key, value) => {
+    setHc(prev => ({...prev, [section]: {...prev[section], [key]: value}}));
+  };
+  const updateRoot = (key, value) => setHc(prev=>({...prev, [key]:value}));
+  const toggleArrayItem = (section, key, item) => {
+    setHc(prev=>{
+      const arr = prev[section][key];
+      const next = arr.includes(item)? arr.filter(x=>x!==item) : [...arr, item];
+      return {...prev, [section]:{...prev[section], [key]:next}};
+    });
+  };
+
+  const [newNote, setNewNote] = useState("");
+  const [uploadType, setUploadType] = useState("Radiografía panorámica");
+
+  return (
+    <div>
+      <SectionCard num="01" title="Datos de filiación" subtitle="Información personal e identificación del paciente">
+        <div style={{display:"grid", gridTemplateColumns:"1fr 1fr", gap:"0 18px"}}>
+          <Field label="Nombre completo"><TextInput disabled={readOnlyIdentity} value={hc.filiacion.nombre} onChange={e=>update("filiacion","nombre",e.target.value)}/></Field>
+          <Field label="Edad"><TextInput value={hc.filiacion.edad} onChange={e=>update("filiacion","edad",e.target.value)} placeholder="Ej. 27"/></Field>
+          <Field label="Sexo">
+            <Select value={hc.filiacion.sexo} onChange={e=>update("filiacion","sexo",e.target.value)}>
+              <option value="">Seleccionar</option><option>Femenino</option><option>Masculino</option><option>Otro</option>
+            </Select>
+          </Field>
+          <Field label="Identificación / cédula"><TextInput value={hc.filiacion.identificacion} onChange={e=>update("filiacion","identificacion",e.target.value)}/></Field>
+          <Field label="Dirección"><TextInput value={hc.filiacion.direccion} onChange={e=>update("filiacion","direccion",e.target.value)}/></Field>
+          <Field label="Teléfono"><TextInput value={hc.filiacion.telefono} onChange={e=>update("filiacion","telefono",e.target.value)}/></Field>
+          <Field label="Ocupación"><TextInput value={hc.filiacion.ocupacion} onChange={e=>update("filiacion","ocupacion",e.target.value)}/></Field>
+          <Field label="Contacto de emergencia"><TextInput value={hc.filiacion.contactoEmergencia} onChange={e=>update("filiacion","contactoEmergencia",e.target.value)} placeholder="Nombre y teléfono"/></Field>
+        </div>
+      </SectionCard>
+
+      <SectionCard num="02" title="Motivo de consulta" subtitle="Razón principal de la visita, en palabras del paciente">
+        <TextArea value={hc.motivoConsulta} onChange={e=>updateRoot("motivoConsulta", e.target.value)} placeholder="Ej. Quiero corregir el apiñamiento de mis dientes inferiores..."/>
+      </SectionCard>
+
+      <SectionCard num="03" title="Antecedentes" subtitle="Historial médico personal, familiar y odontológico" defaultOpen={false}>
+        <Field label="Antecedentes patológicos (enfermedades sistémicas)"><TextArea value={hc.antecedentes.patologicos} onChange={e=>update("antecedentes","patologicos",e.target.value)}/></Field>
+        <div style={{display:"grid", gridTemplateColumns:"1fr 1fr", gap:"0 18px"}}>
+          <Field label="Alergias"><TextInput value={hc.antecedentes.alergias} onChange={e=>update("antecedentes","alergias",e.target.value)}/></Field>
+          <Field label="Medicamentos actuales"><TextInput value={hc.antecedentes.medicamentos} onChange={e=>update("antecedentes","medicamentos",e.target.value)}/></Field>
+        </div>
+        <Field label="Cirugías previas"><TextInput value={hc.antecedentes.cirugiasPrevias} onChange={e=>update("antecedentes","cirugiasPrevias",e.target.value)}/></Field>
+        <Field label="Antecedentes familiares relevantes"><TextArea value={hc.antecedentes.familiares} onChange={e=>update("antecedentes","familiares",e.target.value)} rows={2}/></Field>
+        <div style={{display:"grid", gridTemplateColumns:"1fr 1fr", gap:"0 18px"}}>
+          <Field label="¿Tratamiento de ortodoncia previo?"><TextInput value={hc.antecedentes.tratamientoOrtoPrevio} onChange={e=>update("antecedentes","tratamientoOrtoPrevio",e.target.value)} placeholder="Sí / No — detalles"/></Field>
+          <Field label="Última visita al dentista"><TextInput value={hc.antecedentes.ultimaVisitaDental} onChange={e=>update("antecedentes","ultimaVisitaDental",e.target.value)}/></Field>
+        </div>
+        <Field label="Hábitos parafuncionales">
+          <div style={{display:"flex", flexWrap:"wrap", gap:8}}>
+            {HABITOS_OPTS.map(h=>(
+              <button key={h} type="button" onClick={()=>toggleArrayItem("antecedentes","noPatologicos",h)} className="focus-ring" style={{
+                padding:"7px 13px", borderRadius:20, fontSize:12.5, fontWeight:600,
+                border: hc.antecedentes.noPatologicos.includes(h)? "1px solid var(--brand)":"1px solid var(--line)",
+                background: hc.antecedentes.noPatologicos.includes(h)? "var(--brand-tint)":"var(--paper-raised)",
+                color: hc.antecedentes.noPatologicos.includes(h)? "var(--brand-deep)":"var(--ink-soft)"
+              }}>{h}</button>
+            ))}
+          </div>
+        </Field>
+      </SectionCard>
+
+      <SectionCard num="04" title="Examen clínico extraoral" subtitle="Inspección facial, ATM y estructuras externas" defaultOpen={false}>
+        <div style={{display:"grid", gridTemplateColumns:"1fr 1fr", gap:"0 18px"}}>
+          <Field label="Simetría facial"><TextInput value={hc.extraoral.simetriaFacial} onChange={e=>update("extraoral","simetriaFacial",e.target.value)}/></Field>
+          <Field label="Perfil facial">
+            <Select value={hc.extraoral.perfil} onChange={e=>update("extraoral","perfil",e.target.value)}>
+              <option value="">Seleccionar</option><option>Recto</option><option>Cóncavo</option><option>Convexo</option>
+            </Select>
+          </Field>
+          <Field label="Patrón facial"><TextInput value={hc.extraoral.patronFacial} onChange={e=>update("extraoral","patronFacial",e.target.value)} placeholder="Mesofacial / Dolicofacial / Braquifacial"/></Field>
+          <Field label="Patrón respiratorio"><TextInput value={hc.extraoral.patronRespiratorio} onChange={e=>update("extraoral","patronRespiratorio",e.target.value)} placeholder="Nasal / Bucal / Mixto"/></Field>
+          <Field label="Competencia labial"><TextInput value={hc.extraoral.competenciaLabial} onChange={e=>update("extraoral","competenciaLabial",e.target.value)}/></Field>
+          <Field label="ATM (dolor, ruidos, desviación)"><TextInput value={hc.extraoral.atm} onChange={e=>update("extraoral","atm",e.target.value)}/></Field>
+          <Field label="Ganglios"><TextInput value={hc.extraoral.ganglios} onChange={e=>update("extraoral","ganglios",e.target.value)}/></Field>
+          <Field label="Tono muscular"><TextInput value={hc.extraoral.tonoMuscular} onChange={e=>update("extraoral","tonoMuscular",e.target.value)}/></Field>
+        </div>
+      </SectionCard>
+
+      <SectionCard num="05" title="Examen clínico intraoral" subtitle="Dentición, oclusión y tejidos blandos" defaultOpen={false}>
+        <div style={{display:"grid", gridTemplateColumns:"1fr 1fr", gap:"0 18px"}}>
+          <Field label="Higiene oral"><TextInput value={hc.intraoral.higiene} onChange={e=>update("intraoral","higiene",e.target.value)}/></Field>
+          <Field label="Encías"><TextInput value={hc.intraoral.encias} onChange={e=>update("intraoral","encias",e.target.value)}/></Field>
+          <Field label="Relación molar"><TextInput value={hc.intraoral.relacionMolar} onChange={e=>update("intraoral","relacionMolar",e.target.value)} placeholder="Clase I / II / III"/></Field>
+          <Field label="Relación canina"><TextInput value={hc.intraoral.relacionCanina} onChange={e=>update("intraoral","relacionCanina",e.target.value)}/></Field>
+          <Field label="Línea media"><TextInput value={hc.intraoral.lineaMedia} onChange={e=>update("intraoral","lineaMedia",e.target.value)}/></Field>
+          <Field label="Mordida cruzada / abierta"><TextInput value={hc.intraoral.mordida} onChange={e=>update("intraoral","mordida",e.target.value)}/></Field>
+          <Field label="Overjet"><TextInput value={hc.intraoral.overjet} onChange={e=>update("intraoral","overjet",e.target.value)} placeholder="mm"/></Field>
+          <Field label="Overbite"><TextInput value={hc.intraoral.overbite} onChange={e=>update("intraoral","overbite",e.target.value)} placeholder="mm"/></Field>
+          <Field label="Apiñamiento"><TextInput value={hc.intraoral.apinamiento} onChange={e=>update("intraoral","apinamiento",e.target.value)}/></Field>
+          <Field label="Diastemas"><TextInput value={hc.intraoral.diastemas} onChange={e=>update("intraoral","diastemas",e.target.value)}/></Field>
+          <Field label="Frenillos"><TextInput value={hc.intraoral.frenillos} onChange={e=>update("intraoral","frenillos",e.target.value)}/></Field>
+          <Field label="Mucosa"><TextInput value={hc.intraoral.mucosa} onChange={e=>update("intraoral","mucosa",e.target.value)}/></Field>
+          <Field label="Paladar"><TextInput value={hc.intraoral.paladar} onChange={e=>update("intraoral","paladar",e.target.value)}/></Field>
+          <Field label="Lengua"><TextInput value={hc.intraoral.lengua} onChange={e=>update("intraoral","lengua",e.target.value)}/></Field>
+        </div>
+      </SectionCard>
+
+      <SectionCard num="06" title="Análisis funcional" subtitle="Deglución, fonación y vía aérea" defaultOpen={false}>
+        <div style={{display:"grid", gridTemplateColumns:"1fr 1fr", gap:"0 18px"}}>
+          <Field label="Deglución"><TextInput value={hc.funcional.deglucion} onChange={e=>update("funcional","deglucion",e.target.value)}/></Field>
+          <Field label="Fonación"><TextInput value={hc.funcional.fonacion} onChange={e=>update("funcional","fonacion",e.target.value)}/></Field>
+          <Field label="Vía aérea"><TextInput value={hc.funcional.viaAerea} onChange={e=>update("funcional","viaAerea",e.target.value)}/></Field>
+        </div>
+      </SectionCard>
+
+      <SectionCard num="07" title="Estudios complementarios" subtitle="Radiografías, tomografías, fotos e historias físicas escaneadas">
+        <div style={{display:"flex", gap:10, marginBottom:16, flexWrap:"wrap"}}>
+          <Select value={uploadType} onChange={e=>setUploadType(e.target.value)} style={{flex:"0 0 220px"}}>
+            <option>Radiografía panorámica</option>
+            <option>Tomografía (CBCT)</option>
+            <option>Fotografía clínica</option>
+            <option>Historia física antigua</option>
+            <option>Modelo de estudio / escaneo intraoral</option>
+          </Select>
+          <Button variant="ghost" icon="upload" onClick={()=>onUploadFile(uploadType)}>Subir archivo</Button>
+        </div>
+        {hc.archivos.length===0 ? (
+          <EmptyState icon="scan" text="Aún no se han subido estudios. Sube radiografías, tomografías o historias físicas escaneadas."/>
+        ) : (
+          <div style={{display:"grid", gridTemplateColumns:"1fr 1fr", gap:10}}>
+            {hc.archivos.map(f=>(
+              <div key={f.id} style={{display:"flex", alignItems:"center", gap:12, padding:"12px 14px", border:"1px solid var(--line-soft)", borderRadius:10}}>
+                <div style={{width:36,height:36,borderRadius:8,background:"var(--brand-tint)",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
+                  <Icon name={f.tipo.includes("Foto")?"image":"file"} size={17} color="var(--brand-deep)"/>
+                </div>
+                <div style={{flex:1, minWidth:0}}>
+                  <div style={{fontSize:13, fontWeight:600, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis"}}>{f.nombre}</div>
+                  <div style={{fontSize:11.5, color:"var(--ink-soft)"}}>{f.tipo} · {f.fecha}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </SectionCard>
+
+      {doctorView && (
+        <SectionCard num="08" title="Diagnóstico y plan de tratamiento" subtitle="Solo editable por la doctora">
+          <Field label="Clasificación de Angle (si aplica)">
+            <Select value={hc.clasificacionAngle} onChange={e=>updateRoot("clasificacionAngle", e.target.value)}>
+              <option value="">No aplica / sin determinar</option>
+              <option>Clase I</option><option>Clase II</option><option>Clase III</option>
+            </Select>
+          </Field>
+          <Field label="Diagnóstico"><TextArea value={hc.diagnostico} onChange={e=>updateRoot("diagnostico", e.target.value)} rows={3}/></Field>
+          <Field label="Plan de tratamiento propuesto"><TextArea value={hc.planTratamiento} onChange={e=>updateRoot("planTratamiento", e.target.value)} rows={3}/></Field>
+          <div style={{display:"grid", gridTemplateColumns:"1fr 1fr", gap:"0 18px"}}>
+            <Field label="Clínica tratante" hint="El paciente solo podrá agendar citas en esta clínica.">
+              <Select value={hc.clinicaTratante} onChange={e=>updateRoot("clinicaTratante", e.target.value)}>
+                <option value="">Sin definir</option>
+                {lugaresDisponibles.map(l=> <option key={l} value={l}>{l}</option>)}
+              </Select>
+            </Field>
+            <Field label="Frecuencia de control (días)" hint="Cada cuántos días debe volver a consulta.">
+              <TextInput type="number" min="1" value={hc.frecuenciaControlDias} onChange={e=>updateRoot("frecuenciaControlDias", e.target.value)} placeholder="Ej. 28"/>
+            </Field>
+          </div>
+        </SectionCard>
+      )}
+
+      {!doctorView && (
+        <SectionCard num="08" title="Consentimiento informado" subtitle="Aceptación del tratamiento propuesto por tu doctora">
+          {hc.clinicaTratante && (
+            <div style={{display:"flex", alignItems:"center", gap:8, marginBottom:14, padding:"10px 14px", background:"var(--line-soft)", borderRadius:10}}>
+              <Icon name="mapPin" size={15} color="var(--ink-soft)"/>
+              <span style={{fontSize:12.5, color:"var(--ink-soft)"}}>
+                Tu clínica tratante es <strong style={{color:"var(--ink)"}}>{hc.clinicaTratante}</strong>
+                {hc.frecuenciaControlDias && <> · Control cada <strong style={{color:"var(--ink)"}}>{hc.frecuenciaControlDias} días</strong></>}
+              </span>
+            </div>
+          )}
+          {hc.diagnostico || hc.planTratamiento ? (
+            <div>
+              <div style={{background:"var(--brand-tint)", borderRadius:10, padding:16, marginBottom:14}}>
+                <div style={{fontSize:12.5, fontWeight:700, color:"var(--brand-deep)", marginBottom:4}}>DIAGNÓSTICO</div>
+                <p style={{fontSize:13.5, margin:"0 0 12px", color:"var(--ink)"}}>{hc.diagnostico || "Pendiente"}</p>
+                <div style={{fontSize:12.5, fontWeight:700, color:"var(--brand-deep)", marginBottom:4}}>PLAN DE TRATAMIENTO</div>
+                <p style={{fontSize:13.5, margin:0, color:"var(--ink)"}}>{hc.planTratamiento || "Pendiente"}</p>
+              </div>
+              <label style={{display:"flex", alignItems:"flex-start", gap:10, cursor:"pointer"}}>
+                <input type="checkbox" checked={hc.consentimiento} onChange={e=>updateRoot("consentimiento", e.target.checked)} style={{marginTop:3, width:16, height:16}}/>
+                <span style={{fontSize:13.5, lineHeight:1.5}}>He sido informado(a) sobre el diagnóstico y el plan de tratamiento propuesto, sus riesgos, beneficios y alternativas, y doy mi consentimiento para proceder.</span>
+              </label>
+            </div>
+          ) : (
+            <p style={{fontSize:13.5, color:"var(--ink-soft)"}}>Tu doctora aún no ha registrado un diagnóstico ni plan de tratamiento.</p>
+          )}
+        </SectionCard>
+      )}
+
+      <SectionCard num={doctorView? "09":"09"} title="Notas de evolución" subtitle="Bitácora cronológica de la doctora">
+        {doctorView && (
+          <div style={{display:"flex", gap:10, marginBottom:16}}>
+            <TextInput value={newNote} onChange={e=>setNewNote(e.target.value)} placeholder="Escribe una nota de evolución..."/>
+            <Button variant="primary" icon="plus" onClick={()=>{ if(newNote.trim()){ onAddEvolution(newNote.trim()); setNewNote(""); } }}>Añadir</Button>
+          </div>
+        )}
+        {hc.evolucion.length===0 ? (
+          <EmptyState icon="activity" text="Todavía no hay notas de evolución registradas."/>
+        ) : (
+          <div style={{position:"relative", paddingLeft:20}}>
+            <div style={{position:"absolute", left:5, top:6, bottom:6, width:1.5, background:"var(--line)"}}/>
+            {hc.evolucion.slice().reverse().map(ev=>(
+              <div key={ev.id} style={{position:"relative", marginBottom:18}}>
+                <div style={{position:"absolute", left:-20, top:3, width:9, height:9, borderRadius:"50%", background:"var(--coral)"}}/>
+                <div className="mono" style={{fontSize:11.5, color:"var(--ink-soft)", marginBottom:3}}>{ev.fecha} · {ev.doctor}</div>
+                <div style={{fontSize:13.5, lineHeight:1.5}}>{ev.nota}</div>
+              </div>
+            ))}
+          </div>
+        )}
+      </SectionCard>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------
+   PATIENT: EDIT HC WRAPPER
+--------------------------------------------------------- */
+function PatientHCView({patient, setPatient, onNav}){
+  const setHc = (updater) => setPatient(prev=>({...prev, hc: typeof updater==="function"? updater(prev.hc): updater}));
+  const [savedFlash, setSavedFlash] = useState(false);
+
+  const handleUpload = (tipo) => {
+    const names = {
+      "Radiografía panorámica":"panoramica_"+new Date().toISOString().slice(0,10)+".jpg",
+      "Tomografía (CBCT)":"tomografia_cbct_"+new Date().toISOString().slice(0,10)+".dcm",
+      "Fotografía clínica":"foto_clinica_"+new Date().toISOString().slice(0,10)+".jpg",
+      "Historia física antigua":"historia_escaneada_"+new Date().toISOString().slice(0,10)+".pdf",
+      "Modelo de estudio / escaneo intraoral":"escaneo_intraoral_"+new Date().toISOString().slice(0,10)+".stl",
+    };
+    setHc(prev=>({...prev, archivos:[...prev.archivos, {id:"f"+Date.now(), tipo, nombre:names[tipo]||"archivo.dat", fecha:new Date().toISOString().slice(0,10)}]}));
+  };
+
+  return (
+    <div style={{maxWidth:760, margin:"0 auto", padding:"32px 28px 80px"}} className="anim-in">
+      <button onClick={()=>onNav("home")} className="focus-ring" style={{display:"flex", alignItems:"center", gap:6, background:"none", border:"none", color:"var(--ink-soft)", fontSize:13.5, marginBottom:14, padding:0}}>
+        <Icon name="chevronLeft" size={15}/> Volver
+      </button>
+      <div style={{display:"flex", justifyContent:"space-between", alignItems:"flex-end", marginBottom:6}}>
+        <h1 style={{fontSize:27, margin:0}}>Mi historia clínica</h1>
+        <Button variant="primary" size="sm" icon="save" onClick={()=>{setSavedFlash(true); setTimeout(()=>setSavedFlash(false),1800);}}>
+          {savedFlash? "Guardado":"Guardar"}
+        </Button>
+      </div>
+      <p style={{fontSize:13.5, color:"var(--ink-soft)", marginBottom:26}}>Completa todas las secciones para que tu doctora tenga tu información antes de la consulta.</p>
+      <ClinicalHistoryForm hc={patient.hc} setHc={setHc} onUploadFile={handleUpload} lugaresDisponibles={[]} />
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------
+   DOCTOR: DASHBOARD
+--------------------------------------------------------- */
+function DoctorDashboard({doctor, patients, appointments, onNav}){
+  const myPatients = patients.filter(p=>p.assignedDoctorId===doctor.id);
+  const todayStr = "2026-06-28";
+  const myAppts = appointments.filter(a=>a.doctorId===doctor.id);
+  const upcoming = myAppts.filter(a=>a.status!=="cancelada").sort((a,b)=>a.date.localeCompare(b.date)).slice(0,6);
+  const activeDays = DAYS.filter(d=>(doctor.schedule[d]||[]).some(s=>s.active));
+  const recallList = useMemo(()=>computeRecallList(doctor, patients, appointments), [doctor, patients, appointments]);
+  const weekHP = sumIngresos(filterIngresosByRange(doctor.ingresos||[], "week"));
+
+  return (
+    <div style={{maxWidth:1040, margin:"0 auto", padding:"36px 28px 80px"}} className="anim-in">
+      <div style={{display:"flex", justifyContent:"space-between", alignItems:"flex-end", marginBottom:22, flexWrap:"wrap", gap:16}}>
+        <div>
+          <div style={{fontSize:13, color:"var(--ink-soft)", marginBottom:4}}>Panel de</div>
+          <h1 style={{fontSize:28, margin:0}}>{doctor.name}</h1>
+          <Pill tone="brand">{doctor.specialty}</Pill>
+        </div>
+        <div style={{display:"flex", gap:8, flexWrap:"wrap"}}>
+          <Button variant="ghost" icon="layers" onClick={()=>onNav("treatments-config")}>Tratamientos y tarifas</Button>
+          <Button variant="coral" icon="calendar" onClick={()=>onNav("schedule-config")}>Configurar agenda</Button>
+        </div>
+      </div>
+
+      <div style={{display:"flex", gap:10, marginBottom:24, flexWrap:"wrap"}}>
+        <QuickAction icon="check" label="Lista de asistencia" sub="Marcar pacientes atendidos" onClick={()=>onNav("daily-checklist")}/>
+        <QuickAction icon="bell" label="Pacientes por contactar" sub={recallList.length+" con consulta vencida"} onClick={()=>onNav("recall-center")} alert={recallList.length>0}/>
+        <QuickAction icon="activity" label="Ingresos y honorarios" sub={"$"+weekHP.toFixed(0)+" esta semana"} onClick={()=>onNav("finance-dashboard")}/>
+      </div>
+
+      {recallList.length>0 && (
+        <div onClick={()=>onNav("recall-center")} style={{
+          display:"flex", alignItems:"center", gap:12, padding:"13px 18px", background:"var(--coral-tint)",
+          borderRadius:12, marginBottom:22, cursor:"pointer"
+        }}>
+          <Icon name="bell" size={18} color="var(--coral-deep)"/>
+          <span style={{fontSize:13, color:"var(--coral-deep)", flex:1}}>
+            <strong>{recallList.length} {recallList.length===1?"paciente":"pacientes"}</strong> {recallList.length===1?"superó":"superaron"} su frecuencia de control y debería{recallList.length===1?"":"n"} ser contactado{recallList.length===1?"":"s"}.
+          </span>
+          <Icon name="chevronRight" size={16} color="var(--coral-deep)"/>
+        </div>
+      )}
+
+      <div style={{display:"grid", gridTemplateColumns:"repeat(3, 1fr)", gap:16, marginBottom:24}}>
+        <StatCard icon="users" label="Pacientes asignados" value={myPatients.length}/>
+        <StatCard icon="calendar" label="Citas próximas" value={upcoming.filter(a=>a.status!=="completada").length}/>
+        <StatCard icon="clock" label="Días activos / semana" value={activeDays.length+" de 6"}/>
+      </div>
+
+      <div style={{display:"grid", gridTemplateColumns:"1.1fr 0.9fr", gap:18}}>
+        <div style={{background:"var(--paper-raised)", border:"1px solid var(--line-soft)", borderRadius:16, padding:"22px 24px"}}>
+          <h3 style={{fontSize:17, margin:"0 0 16px"}}>Próximas citas</h3>
+          {upcoming.length===0 ? <EmptyState icon="calendar" text="No tienes citas próximas."/> : (
+            <div style={{display:"flex", flexDirection:"column", gap:10}}>
+              {upcoming.map(a=>{
+                const p = patients.find(p=>p.id===a.patientId);
+                return (
+                  <div key={a.id} style={{display:"flex", alignItems:"center", gap:14, padding:"12px 14px", border:"1px solid var(--line-soft)", borderRadius:11}}>
+                    <div className="mono" style={{textAlign:"center", flexShrink:0, width:48}}>
+                      <div style={{fontSize:10.5, color:"var(--ink-soft)"}}>{a.date.split("-")[1]}/{a.date.split("-")[2]}</div>
+                      <div style={{fontSize:14, fontWeight:600}}>{a.time}</div>
+                    </div>
+                    <div style={{flex:1}}>
+                      <div style={{fontSize:13.5, fontWeight:600}}>{p?.name}</div>
+                      <div style={{fontSize:11.5, color:"var(--ink-soft)"}}>{a.place}</div>
+                    </div>
+                    <StatusPill status={a.status}/>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div style={{background:"var(--paper-raised)", border:"1px solid var(--line-soft)", borderRadius:16, padding:"22px 24px"}}>
+          <div style={{display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:16}}>
+            <h3 style={{fontSize:17, margin:0}}>Mis pacientes</h3>
+            <Pill>{myPatients.length}</Pill>
+          </div>
+          {myPatients.length===0 ? <EmptyState icon="users" text="Aún no tienes pacientes asignados."/> : (
+            <div style={{display:"flex", flexDirection:"column", gap:8}}>
+              {myPatients.map(p=>{
+                const completeness = computeHCCompleteness(p.hc);
+                return (
+                  <button key={p.id} onClick={()=>onNav("patient-hc", p.id)} className="focus-ring" style={{
+                    display:"flex", alignItems:"center", gap:12, padding:"10px 12px", borderRadius:10,
+                    border:"1px solid var(--line-soft)", background:"var(--paper)", textAlign:"left"
+                  }}>
+                    <div style={{width:30,height:30,borderRadius:"50%",background:"var(--brand-tint)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:700,color:"var(--brand-deep)",flexShrink:0}}>
+                      {p.name.split(" ").map(n=>n[0]).slice(0,2).join("")}
+                    </div>
+                    <div style={{flex:1, minWidth:0}}>
+                      <div style={{fontSize:13.5, fontWeight:600, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis"}}>{p.name}</div>
+                      <div style={{fontSize:11, color:"var(--ink-soft)"}}>Ficha {completeness}% completa</div>
+                    </div>
+                    <Icon name="chevronRight" size={15} color="var(--ink-soft)"/>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function QuickAction({icon, label, sub, onClick, alert=false}){
+  return (
+    <button onClick={onClick} className="focus-ring" style={{
+      flex:"1 1 220px", display:"flex", alignItems:"center", gap:13, padding:"15px 17px", borderRadius:13,
+      border: alert? "1px solid var(--coral)":"1px solid var(--line-soft)",
+      background: alert? "var(--coral-tint)":"var(--paper-raised)", textAlign:"left"
+    }}>
+      <div style={{
+        width:38, height:38, borderRadius:10, flexShrink:0, display:"flex", alignItems:"center", justifyContent:"center",
+        background: alert? "rgba(255,255,255,0.6)":"var(--brand-tint)"
+      }}>
+        <Icon name={icon} size={18} color={alert? "var(--coral-deep)":"var(--brand-deep)"}/>
+      </div>
+      <div style={{minWidth:0}}>
+        <div style={{fontSize:13.5, fontWeight:700, color: alert? "var(--coral-deep)":"var(--ink)"}}>{label}</div>
+        <div style={{fontSize:11.5, color: alert? "var(--coral-deep)":"var(--ink-soft)"}}>{sub}</div>
+      </div>
+    </button>
+  );
+}
+
+function StatCard({icon, label, value}){
+  return (
+    <div style={{background:"var(--paper-raised)", border:"1px solid var(--line-soft)", borderRadius:14, padding:"18px 20px", display:"flex", alignItems:"center", gap:14}}>
+      <div style={{width:42, height:42, borderRadius:10, background:"var(--brand-tint)", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0}}>
+        <Icon name={icon} size={20} color="var(--brand-deep)"/>
+      </div>
+      <div>
+        <div style={{fontSize:20, fontFamily:"'Fraunces',serif", fontWeight:600}}>{value}</div>
+        <div style={{fontSize:12, color:"var(--ink-soft)"}}>{label}</div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------
+   DOCTOR: SCHEDULE CONFIG (the weekly Mon-Sat setup)
+--------------------------------------------------------- */
+function ScheduleConfig({doctor, setDoctor, onNav}){
+  const updateDaySessions = (day, sessions) => {
+    setDoctor(prev=>({...prev, schedule:{...prev.schedule, [day]:sessions}}));
+  };
+  const addSession = (day) => {
+    const sessions = doctor.schedule[day]||[];
+    updateDaySessions(day, [...sessions, {place:"", shift:"Mañana", start:"08:00", end:"12:00", capacity:4, active:true}]);
+  };
+  const updateSession = (day, idx, key, value) => {
+    const sessions = [...(doctor.schedule[day]||[])];
+    sessions[idx] = {...sessions[idx], [key]:value};
+    updateDaySessions(day, sessions);
+    if(key==="place" && value.trim()){
+      setDoctor(prev=>{
+        const exists = (prev.lugares||[]).some(l=>l.toLowerCase()===value.trim().toLowerCase());
+        if(exists) return prev;
+        return {...prev, lugares:[...(prev.lugares||[]), value.trim()]};
+      });
+    }
+  };
+  const removeSession = (day, idx) => {
+    const sessions = [...(doctor.schedule[day]||[])];
+    sessions.splice(idx,1);
+    updateDaySessions(day, sessions);
+  };
+
+  const [savedFlash, setSavedFlash] = useState(false);
+
+  return (
+    <div style={{maxWidth:880, margin:"0 auto", padding:"32px 28px 80px"}} className="anim-in">
+      <datalist id="lugares-catalogo">
+        {(doctor.lugares||[]).map(l=> <option key={l} value={l}/>)}
+      </datalist>
+      <button onClick={()=>onNav("home")} className="focus-ring" style={{display:"flex", alignItems:"center", gap:6, background:"none", border:"none", color:"var(--ink-soft)", fontSize:13.5, marginBottom:14, padding:0}}>
+        <Icon name="chevronLeft" size={15}/> Volver
+      </button>
+      <div style={{display:"flex", justifyContent:"space-between", alignItems:"flex-end", marginBottom:6}}>
+        <h1 style={{fontSize:27, margin:0}}>Configurar mi agenda</h1>
+        <Button variant="primary" size="sm" icon="save" onClick={()=>{setSavedFlash(true); setTimeout(()=>setSavedFlash(false),1800);}}>
+          {savedFlash? "Guardado":"Guardar cambios"}
+        </Button>
+      </div>
+      <p style={{fontSize:13.5, color:"var(--ink-soft)", marginBottom:8}}>
+        Define en qué lugares pasarás consulta cada día de la semana, en qué turno, y cuántos pacientes admitirás por jornada.
+        Esto determina automáticamente lo que tus pacientes pueden ver y reservar.
+      </p>
+      <div style={{display:"flex", alignItems:"center", gap:8, marginBottom:24, padding:"10px 14px", background:"var(--brand-tint)", borderRadius:10}}>
+        <Icon name="info" size={16} color="var(--brand-deep)"/>
+        <span style={{fontSize:12.5, color:"var(--brand-deep)"}}>Los pacientes solo verán los horarios marcados como activos y con cupo disponible. Escribe el nombre de un lugar una vez y luego podrás elegirlo de la lista.</span>
+      </div>
+
+      <div style={{display:"flex", flexDirection:"column", gap:14}}>
+        {DAYS.map(day=>{
+          const sessions = doctor.schedule[day]||[];
+          return (
+            <div key={day} style={{background:"var(--paper-raised)", border:"1px solid var(--line-soft)", borderRadius:14, padding:"18px 20px"}}>
+              <div style={{display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:sessions.length?14:0}}>
+                <div style={{fontFamily:"'Fraunces',serif", fontSize:17, fontWeight:600}}>{day}</div>
+                <Button variant="ghost" size="sm" icon="plus" onClick={()=>addSession(day)}>Añadir jornada</Button>
+              </div>
+              {sessions.length===0 && <div style={{fontSize:12.5, color:"var(--ink-soft)"}}>Sin consulta este día.</div>}
+              <div style={{display:"flex", flexDirection:"column", gap:10}}>
+                {sessions.map((s, idx)=>(
+                  <div key={idx} style={{
+                    display:"grid", gridTemplateColumns:"1.4fr 1fr 0.9fr 0.9fr 0.8fr auto auto", gap:10, alignItems:"center",
+                    padding:"12px 14px", background:"var(--paper)", borderRadius:10, border:"1px solid var(--line-soft)"
+                  }}>
+                    <TextInput placeholder="Lugar de consulta" list="lugares-catalogo" value={s.place} onChange={e=>updateSession(day, idx, "place", e.target.value)}/>
+                    <Select value={s.shift} onChange={e=>updateSession(day, idx, "shift", e.target.value)}>
+                      <option>Mañana</option><option>Tarde</option>
+                    </Select>
+                    <TextInput type="time" value={s.start} onChange={e=>updateSession(day, idx, "start", e.target.value)}/>
+                    <TextInput type="time" value={s.end} onChange={e=>updateSession(day, idx, "end", e.target.value)}/>
+                    <div>
+                      <TextInput type="number" min="1" value={s.capacity} onChange={e=>updateSession(day, idx, "capacity", parseInt(e.target.value||"1"))} title="Cupo de pacientes"/>
+                    </div>
+                    <button onClick={()=>updateSession(day, idx, "active", !s.active)} className="focus-ring" title="Activar/desactivar" style={{
+                      border:"none", background:"transparent", display:"flex", alignItems:"center"
+                    }}>
+                      <Pill tone={s.active?"ok":"default"}>{s.active?"Activo":"Inactivo"}</Pill>
+                    </button>
+                    <button onClick={()=>removeSession(day, idx)} className="focus-ring" style={{border:"none", background:"transparent", color:"var(--danger)", display:"flex"}}>
+                      <Icon name="trash" size={16}/>
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------
+   DOCTOR: TREATMENTS & RATES PER CLINIC
+--------------------------------------------------------- */
+function TreatmentsConfig({doctor, setDoctor, onNav}){
+  const [newTreatment, setNewTreatment] = useState("");
+  const lugares = doctor.lugares || [];
+  const tratamientos = doctor.tratamientos || [];
+  const tarifas = doctor.tarifas || {};
+  const [savedFlash, setSavedFlash] = useState(false);
+
+  const addTreatment = () => {
+    if(!newTreatment.trim()) return;
+    setDoctor(prev=>({...prev, tratamientos:[...(prev.tratamientos||[]), {id:"tr"+Date.now(), nombre:newTreatment.trim()}]}));
+    setNewTreatment("");
+  };
+  const removeTreatment = (id) => {
+    setDoctor(prev=>{
+      const next = {...prev, tratamientos: prev.tratamientos.filter(t=>t.id!==id)};
+      const tarifasCopy = {...prev.tarifas};
+      Object.keys(tarifasCopy).forEach(k=>{ if(k.startsWith(id+"__")) delete tarifasCopy[k]; });
+      next.tarifas = tarifasCopy;
+      return next;
+    });
+  };
+  const updateTarifa = (treatmentId, lugar, key, value) => {
+    const tarifaKey = treatmentId+"__"+lugar;
+    setDoctor(prev=>({
+      ...prev,
+      tarifas:{
+        ...prev.tarifas,
+        [tarifaKey]: { ...(prev.tarifas[tarifaKey]||{costo:0,pctClinica:0}), [key]: value }
+      }
+    }));
+  };
+
+  return (
+    <div style={{maxWidth:920, margin:"0 auto", padding:"32px 28px 80px"}} className="anim-in">
+      <button onClick={()=>onNav("home")} className="focus-ring" style={{display:"flex", alignItems:"center", gap:6, background:"none", border:"none", color:"var(--ink-soft)", fontSize:13.5, marginBottom:14, padding:0}}>
+        <Icon name="chevronLeft" size={15}/> Volver
+      </button>
+      <div style={{display:"flex", justifyContent:"space-between", alignItems:"flex-end", marginBottom:6}}>
+        <h1 style={{fontSize:27, margin:0}}>Tratamientos y tarifas</h1>
+        <Button variant="primary" size="sm" icon="save" onClick={()=>{setSavedFlash(true); setTimeout(()=>setSavedFlash(false),1800);}}>
+          {savedFlash? "Guardado":"Guardar cambios"}
+        </Button>
+      </div>
+      <p style={{fontSize:13.5, color:"var(--ink-soft)", marginBottom:24}}>
+        Define tus tratamientos y, por cada clínica donde trabajas, su costo y el porcentaje que se queda la clínica.
+        Tus honorarios profesionales (HP) se calculan automáticamente.
+      </p>
+
+      {lugares.length===0 && (
+        <div style={{padding:"12px 16px", background:"var(--coral-tint)", borderRadius:10, fontSize:13, color:"var(--coral-deep)", marginBottom:20}}>
+          Aún no tienes lugares de consulta registrados. Ve primero a <strong>Configurar agenda</strong> y añade al menos un lugar.
+        </div>
+      )}
+
+      <div style={{display:"flex", gap:10, marginBottom:24}}>
+        <TextInput placeholder="Nombre del nuevo tratamiento (ej. Instalación de brackets)" value={newTreatment} onChange={e=>setNewTreatment(e.target.value)} onKeyDown={e=>{if(e.key==="Enter") addTreatment();}}/>
+        <Button variant="coral" icon="plus" onClick={addTreatment}>Añadir tratamiento</Button>
+      </div>
+
+      {tratamientos.length===0 ? (
+        <EmptyState icon="file" text="Aún no has definido ningún tratamiento."/>
+      ) : (
+        <div style={{display:"flex", flexDirection:"column", gap:16}}>
+          {tratamientos.map(t=>(
+            <div key={t.id} style={{background:"var(--paper-raised)", border:"1px solid var(--line-soft)", borderRadius:14, padding:"18px 20px"}}>
+              <div style={{display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:14}}>
+                <div style={{fontFamily:"'Fraunces',serif", fontSize:16.5, fontWeight:600}}>{t.nombre}</div>
+                <button onClick={()=>removeTreatment(t.id)} className="focus-ring" style={{border:"none", background:"transparent", color:"var(--danger)", display:"flex"}}>
+                  <Icon name="trash" size={16}/>
+                </button>
+              </div>
+              {lugares.length===0 ? (
+                <div style={{fontSize:12.5, color:"var(--ink-soft)"}}>Registra lugares de consulta para definir tarifas.</div>
+              ) : (
+                <div style={{display:"flex", flexDirection:"column", gap:8}}>
+                  <div style={{display:"grid", gridTemplateColumns:"1.3fr 0.9fr 0.9fr 0.9fr", gap:10, padding:"0 4px"}}>
+                    <span style={{fontSize:11.5, fontWeight:700, color:"var(--ink-soft)", textTransform:"uppercase", letterSpacing:"0.03em"}}>Clínica</span>
+                    <span style={{fontSize:11.5, fontWeight:700, color:"var(--ink-soft)", textTransform:"uppercase", letterSpacing:"0.03em"}}>Costo ($)</span>
+                    <span style={{fontSize:11.5, fontWeight:700, color:"var(--ink-soft)", textTransform:"uppercase", letterSpacing:"0.03em"}}>% Clínica</span>
+                    <span style={{fontSize:11.5, fontWeight:700, color:"var(--ink-soft)", textTransform:"uppercase", letterSpacing:"0.03em"}}>HP ($)</span>
+                  </div>
+                  {lugares.map(lugar=>{
+                    const key = t.id+"__"+lugar;
+                    const tarifa = tarifas[key] || {costo:0, pctClinica:0};
+                    const hp = (tarifa.costo||0) * (1 - (tarifa.pctClinica||0)/100);
+                    return (
+                      <div key={lugar} style={{display:"grid", gridTemplateColumns:"1.3fr 0.9fr 0.9fr 0.9fr", gap:10, alignItems:"center", padding:"8px 4px", borderTop:"1px solid var(--line-soft)"}}>
+                        <span style={{fontSize:13.5, display:"flex", alignItems:"center", gap:6}}><Icon name="mapPin" size={13} color="var(--ink-soft)"/>{lugar}</span>
+                        <TextInput type="number" min="0" step="0.01" value={tarifa.costo} onChange={e=>updateTarifa(t.id, lugar, "costo", parseFloat(e.target.value||"0"))}/>
+                        <TextInput type="number" min="0" max="100" value={tarifa.pctClinica} onChange={e=>updateTarifa(t.id, lugar, "pctClinica", parseFloat(e.target.value||"0"))}/>
+                        <span className="mono" style={{fontSize:14, fontWeight:600, color:"var(--ok)"}}>${hp.toFixed(2)}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------
+   DOCTOR: DAILY ATTENDANCE CHECKLIST → feeds income ledger
+--------------------------------------------------------- */
+function DailyChecklist({doctor, setDoctor, patients, appointments, setAppointments, onNav}){
+  const [selectedDate, setSelectedDate] = useState("2026-06-28");
+  const dayAppts = appointments.filter(a=>a.doctorId===doctor.id && a.date===selectedDate && a.status!=="cancelada");
+  const tratamientos = doctor.tratamientos || [];
+
+  const markAttendance = (apptId, asistio) => {
+    setAppointments(prev=>prev.map(a=>a.id===apptId? {...a, asistio, status: asistio? "completada" : "no asistió"} : a));
+  };
+  const setTreatment = (apptId, tratamientoId) => {
+    setAppointments(prev=>prev.map(a=>a.id===apptId? {...a, tratamientoId} : a));
+  };
+
+  const confirmAndLog = (appt) => {
+    const patient = patients.find(p=>p.id===appt.patientId);
+    const tratamiento = tratamientos.find(t=>t.id===appt.tratamientoId);
+    if(!patient || !tratamiento) return;
+    const tarifaKey = tratamiento.id+"__"+appt.place;
+    const tarifa = (doctor.tarifas||{})[tarifaKey] || {costo:0, pctClinica:0};
+    const hp = (tarifa.costo||0) * (1 - (tarifa.pctClinica||0)/100);
+    const exists = (doctor.ingresos||[]).some(i=>i.id==="ing_from_"+appt.id);
+    if(exists) return;
+    setDoctor(prev=>({
+      ...prev,
+      ingresos:[...(prev.ingresos||[]), {
+        id:"ing_from_"+appt.id, fecha:appt.date, lugar:appt.place, pacienteId:patient.id, pacienteNombre:patient.name,
+        tratamientoId:tratamiento.id, tratamientoNombre:tratamiento.nombre, costo:tarifa.costo||0, pctClinica:tarifa.pctClinica||0, hp
+      }]
+    }));
+  };
+
+  const isLogged = (apptId) => (doctor.ingresos||[]).some(i=>i.id==="ing_from_"+apptId);
+
+  return (
+    <div style={{maxWidth:920, margin:"0 auto", padding:"32px 28px 80px"}} className="anim-in">
+      <button onClick={()=>onNav("home")} className="focus-ring" style={{display:"flex", alignItems:"center", gap:6, background:"none", border:"none", color:"var(--ink-soft)", fontSize:13.5, marginBottom:14, padding:0}}>
+        <Icon name="chevronLeft" size={15}/> Volver
+      </button>
+      <h1 style={{fontSize:27, marginBottom:6}}>Lista de asistencia diaria</h1>
+      <p style={{fontSize:13.5, color:"var(--ink-soft)", marginBottom:22}}>
+        Marca qué pacientes asistieron y qué tratamiento se realizó. Al confirmar, se registra automáticamente en tu libro de ingresos.
+      </p>
+
+      <Field label="Fecha de la jornada">
+        <TextInput type="date" value={selectedDate} onChange={e=>setSelectedDate(e.target.value)} style={{maxWidth:220}}/>
+      </Field>
+
+      {dayAppts.length===0 ? (
+        <EmptyState icon="calendar" text="No hay citas registradas para esta fecha."/>
+      ) : (
+        <div style={{display:"flex", flexDirection:"column", gap:10, marginTop:8}}>
+          {dayAppts.map(appt=>{
+            const patient = patients.find(p=>p.id===appt.patientId);
+            const logged = isLogged(appt.id);
+            return (
+              <div key={appt.id} style={{
+                display:"grid", gridTemplateColumns:"auto 1.1fr 1.3fr auto auto", gap:14, alignItems:"center",
+                padding:"14px 16px", background:"var(--paper-raised)", border:"1px solid var(--line-soft)", borderRadius:12
+              }}>
+                <div className="mono" style={{fontSize:13.5, fontWeight:600, width:50}}>{appt.time}</div>
+                <div>
+                  <div style={{fontSize:13.5, fontWeight:600}}>{patient?.name}</div>
+                  <div style={{fontSize:11.5, color:"var(--ink-soft)"}}>{appt.place}</div>
+                </div>
+                <Select value={appt.tratamientoId||""} onChange={e=>setTreatment(appt.id, e.target.value)} disabled={logged}>
+                  <option value="">Seleccionar tratamiento realizado</option>
+                  {tratamientos.map(t=> <option key={t.id} value={t.id}>{t.nombre}</option>)}
+                </Select>
+                <div style={{display:"flex", gap:6}}>
+                  <button onClick={()=>markAttendance(appt.id, true)} className="focus-ring" title="Asistió" style={{
+                    border: appt.asistio===true? "1.5px solid var(--ok)":"1px solid var(--line)",
+                    background: appt.asistio===true? "#E5F1E8":"var(--paper)", borderRadius:8, padding:"7px 9px", display:"flex"
+                  }}><Icon name="check" size={16} color={appt.asistio===true?"var(--ok)":"var(--ink-soft)"}/></button>
+                  <button onClick={()=>markAttendance(appt.id, false)} className="focus-ring" title="No asistió" style={{
+                    border: appt.asistio===false? "1.5px solid var(--danger)":"1px solid var(--line)",
+                    background: appt.asistio===false? "#F5E2DD":"var(--paper)", borderRadius:8, padding:"7px 9px", display:"flex"
+                  }}><Icon name="x" size={16} color={appt.asistio===false?"var(--danger)":"var(--ink-soft)"}/></button>
+                </div>
+                {appt.asistio===true && !logged && appt.tratamientoId ? (
+                  <Button variant="coral" size="sm" onClick={()=>confirmAndLog(appt)}>Confirmar e ingresar</Button>
+                ) : logged ? (
+                  <Pill tone="ok">Registrado</Pill>
+                ) : <span/>}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------
+   DOCTOR: RECALL / WHATSAPP REMINDERS
+--------------------------------------------------------- */
+function RecallCenter({doctor, patients, appointments, onNav}){
+  const [contacted, setContacted] = useState({});
+  const recallList = useMemo(()=>computeRecallList(doctor, patients, appointments), [doctor, patients, appointments]);
+
+  const markContacted = (patientId) => setContacted(prev=>({...prev, [patientId]:true}));
+  const markAllContacted = () => {
+    const next = {};
+    recallList.forEach(r=>{ next[r.patient.id] = true; });
+    setContacted(next);
+  };
+
+  return (
+    <div style={{maxWidth:880, margin:"0 auto", padding:"32px 28px 80px"}} className="anim-in">
+      <button onClick={()=>onNav("home")} className="focus-ring" style={{display:"flex", alignItems:"center", gap:6, background:"none", border:"none", color:"var(--ink-soft)", fontSize:13.5, marginBottom:14, padding:0}}>
+        <Icon name="chevronLeft" size={15}/> Volver
+      </button>
+      <div style={{display:"flex", justifyContent:"space-between", alignItems:"flex-end", marginBottom:6, flexWrap:"wrap", gap:12}}>
+        <div>
+          <h1 style={{fontSize:27, margin:0}}>Pacientes por contactar</h1>
+          <p style={{fontSize:13.5, color:"var(--ink-soft)", marginTop:6}}>
+            Pacientes que superaron la frecuencia de control definida en su historia clínica.
+          </p>
+        </div>
+        {recallList.length>0 && <Button variant="ghost" size="sm" icon="check" onClick={markAllContacted}>Marcar todos como contactados</Button>}
+      </div>
+
+      {recallList.length===0 ? (
+        <EmptyState icon="bell" text="No hay pacientes pendientes por contactar esta semana. ¡Todo al día!"/>
+      ) : (
+        <div style={{display:"flex", flexDirection:"column", gap:10, marginTop:18}}>
+          {recallList.map(r=>{
+            const msg = buildWhatsAppMessage(doctor, r.patient, r.daysSince);
+            const isContacted = contacted[r.patient.id];
+            return (
+              <div key={r.patient.id} style={{
+                padding:"16px 18px", background:"var(--paper-raised)", border:"1px solid var(--line-soft)", borderRadius:13,
+                opacity:isContacted?0.6:1
+              }}>
+                <div style={{display:"flex", justifyContent:"space-between", alignItems:"flex-start", gap:14, flexWrap:"wrap"}}>
+                  <div style={{display:"flex", gap:12, alignItems:"flex-start"}}>
+                    <div style={{width:38,height:38,borderRadius:"50%",background:"var(--coral-tint)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:13,fontWeight:700,color:"var(--coral-deep)",flexShrink:0}}>
+                      {r.patient.name.split(" ").map(n=>n[0]).slice(0,2).join("")}
+                    </div>
+                    <div>
+                      <div style={{fontSize:14, fontWeight:600}}>{r.patient.name}</div>
+                      <div style={{fontSize:12, color:"var(--ink-soft)", marginTop:2}}>
+                        Última visita: {r.lastVisitDate} · <span style={{color:"var(--danger)", fontWeight:600}}>{r.daysSince} días sin asistir</span> · Frecuencia definida: {r.frequency} días
+                      </div>
+                    </div>
+                  </div>
+                  <div style={{display:"flex", gap:8, flexShrink:0}}>
+                    {isContacted ? (
+                      <Pill tone="ok">Contactado</Pill>
+                    ) : (
+                      <>
+                        <a href={waLink(r.patient.phone, msg)} target="_blank" rel="noopener noreferrer" onClick={()=>markContacted(r.patient.id)}>
+                          <Button variant="coral" size="sm" icon="bell">Enviar por WhatsApp</Button>
+                        </a>
+                        <Button variant="ghost" size="sm" onClick={()=>markContacted(r.patient.id)}>Marcar contactado</Button>
+                      </>
+                    )}
+                  </div>
+                </div>
+                <div style={{marginTop:12, padding:"10px 13px", background:"var(--line-soft)", borderRadius:9, fontSize:12.5, color:"var(--ink-soft)", lineHeight:1.5, fontStyle:"italic"}}>
+                  "{msg}"
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------
+   DOCTOR: FINANCIAL DASHBOARD + LEDGER (excel-like)
+--------------------------------------------------------- */
+function FinanceDashboard({doctor, setDoctor, onNav}){
+  const [range, setRange] = useState("week");
+  const ingresos = doctor.ingresos || [];
+  const gastos = doctor.gastos || [];
+  const filtered = filterIngresosByRange(ingresos, range);
+  const filteredGastos = filterIngresosByRange(gastos, range);
+
+  const totalHP = sumIngresos(filtered);
+  const totalCosto = sumCosto(filtered);
+  const totalGastos = filteredGastos.reduce((s,g)=>s+g.monto,0);
+  const byLugar = groupByLugar(filtered);
+  const ledger = groupByDate(ingresos, gastos);
+
+  const [showExpenseForm, setShowExpenseForm] = useState(false);
+  const [expDate, setExpDate] = useState("2026-06-28");
+  const [expLugar, setExpLugar] = useState(doctor.lugares?.[0]||"");
+  const [expConcepto, setExpConcepto] = useState("");
+  const [expMonto, setExpMonto] = useState("");
+
+  const addExpense = () => {
+    if(!expConcepto.trim() || !expMonto) return;
+    setDoctor(prev=>({...prev, gastos:[...(prev.gastos||[]), {id:"gx"+Date.now(), fecha:expDate, lugar:expLugar, concepto:expConcepto.trim(), monto:parseFloat(expMonto)}]}));
+    setExpConcepto(""); setExpMonto(""); setShowExpenseForm(false);
+  };
+
+  const exportLedger = () => {
+    const rows = [["Fecha","Lugar","Paciente","Tratamiento","Costo total ($)","% Clínica","Honorarios (HP $)"]];
+    ingresos.slice().sort((a,b)=>a.fecha.localeCompare(b.fecha)).forEach(i=>{
+      rows.push([i.fecha, i.lugar, i.pacienteNombre, i.tratamientoNombre, i.costo.toFixed(2), i.pctClinica+"%", i.hp.toFixed(2)]);
+    });
+    rows.push([]);
+    rows.push(["Gastos adicionales"]);
+    rows.push(["Fecha","Lugar","Concepto","Monto ($)"]);
+    gastos.forEach(g=> rows.push([g.fecha, g.lugar, g.concepto, g.monto.toFixed(2)]));
+    exportToCSV(rows, `OdAssist_ingresos_${doctor.name.replace(/\s+/g,"_")}.csv`);
+  };
+
+  const rangeLabels = {week:"Esta semana", month:"Este mes", year:"Este año", all:"Todo el historial"};
+
+  return (
+    <div style={{maxWidth:1040, margin:"0 auto", padding:"32px 28px 90px"}} className="anim-in">
+      <button onClick={()=>onNav("home")} className="focus-ring" style={{display:"flex", alignItems:"center", gap:6, background:"none", border:"none", color:"var(--ink-soft)", fontSize:13.5, marginBottom:14, padding:0}}>
+        <Icon name="chevronLeft" size={15}/> Volver
+      </button>
+      <div style={{display:"flex", justifyContent:"space-between", alignItems:"flex-end", marginBottom:20, flexWrap:"wrap", gap:14}}>
+        <div>
+          <h1 style={{fontSize:27, margin:0}}>Ingresos y honorarios</h1>
+          <p style={{fontSize:13, color:"var(--ink-soft)", marginTop:6}}>Resumen automático a partir de tu lista de asistencia diaria.</p>
+        </div>
+        <div style={{display:"flex", gap:8}}>
+          <Button variant="ghost" size="sm" icon="plus" onClick={()=>setShowExpenseForm(!showExpenseForm)}>Registrar pago a clínica</Button>
+          <Button variant="primary" size="sm" icon="download" onClick={exportLedger}>Descargar Excel (.csv)</Button>
+        </div>
+      </div>
+
+      {showExpenseForm && (
+        <div style={{background:"var(--paper-raised)", border:"1px solid var(--line-soft)", borderRadius:13, padding:18, marginBottom:22}}>
+          <div style={{display:"grid", gridTemplateColumns:"1fr 1fr 1.4fr 0.8fr auto", gap:10, alignItems:"end"}}>
+            <Field label="Fecha"><TextInput type="date" value={expDate} onChange={e=>setExpDate(e.target.value)}/></Field>
+            <Field label="Clínica">
+              <Select value={expLugar} onChange={e=>setExpLugar(e.target.value)}>
+                {(doctor.lugares||[]).map(l=> <option key={l} value={l}>{l}</option>)}
+              </Select>
+            </Field>
+            <Field label="Concepto"><TextInput placeholder="Ej. Alquiler de sillón, insumos..." value={expConcepto} onChange={e=>setExpConcepto(e.target.value)}/></Field>
+            <Field label="Monto ($)"><TextInput type="number" min="0" step="0.01" value={expMonto} onChange={e=>setExpMonto(e.target.value)}/></Field>
+            <Button variant="coral" size="md" onClick={addExpense} style={{marginBottom:18}}>Guardar</Button>
+          </div>
+        </div>
+      )}
+
+      <div style={{display:"flex", gap:8, marginBottom:20}}>
+        {Object.entries(rangeLabels).map(([k,label])=>(
+          <button key={k} onClick={()=>setRange(k)} className="focus-ring" style={{
+            padding:"8px 15px", borderRadius:20, fontSize:13, fontWeight:600,
+            border: range===k? "1px solid var(--brand)":"1px solid var(--line)",
+            background: range===k? "var(--brand-tint)":"var(--paper-raised)",
+            color: range===k? "var(--brand-deep)":"var(--ink-soft)"
+          }}>{label}</button>
+        ))}
+      </div>
+
+      <div style={{display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap:16, marginBottom:24}}>
+        <div style={{background:"var(--brand)", color:"#fff", borderRadius:14, padding:"20px 22px"}}>
+          <div style={{fontSize:12, color:"rgba(255,255,255,0.75)", textTransform:"uppercase", letterSpacing:"0.04em", marginBottom:8}}>Honorarios (HP)</div>
+          <div className="mono" style={{fontSize:28, fontWeight:600}}>${totalHP.toFixed(2)}</div>
+        </div>
+        <StatCard icon="layers" label={"Facturado total ("+rangeLabels[range].toLowerCase()+")"} value={"$"+totalCosto.toFixed(2)}/>
+        <StatCard icon="file" label="Pagos a clínicas" value={"$"+totalGastos.toFixed(2)}/>
+      </div>
+
+      <div style={{display:"grid", gridTemplateColumns:"1fr 1fr", gap:18, marginBottom:24}}>
+        <div style={{background:"var(--paper-raised)", border:"1px solid var(--line-soft)", borderRadius:14, padding:"20px 22px"}}>
+          <h3 style={{fontSize:15.5, margin:"0 0 16px"}}>Ingresos por clínica</h3>
+          {byLugar.length===0 ? <EmptyState icon="mapPin" text="Sin datos en este período."/> : (
+            <div style={{display:"flex", flexDirection:"column", gap:12}}>
+              {byLugar.map(([lugar, hp])=>{
+                const pct = totalHP>0? (hp/totalHP*100):0;
+                return (
+                  <div key={lugar}>
+                    <div style={{display:"flex", justifyContent:"space-between", fontSize:13, marginBottom:5}}>
+                      <span style={{fontWeight:600}}>{lugar}</span>
+                      <span className="mono">${hp.toFixed(2)}</span>
+                    </div>
+                    <div style={{height:7, background:"var(--line-soft)", borderRadius:6, overflow:"hidden"}}>
+                      <div style={{height:"100%", width:pct+"%", background:"var(--coral)", borderRadius:6}}/>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+        <div style={{background:"var(--paper-raised)", border:"1px solid var(--line-soft)", borderRadius:14, padding:"20px 22px"}}>
+          <h3 style={{fontSize:15.5, margin:"0 0 16px"}}>Pagos registrados a clínicas</h3>
+          {filteredGastos.length===0 ? <EmptyState icon="file" text="No has registrado pagos en este período."/> : (
+            <div style={{display:"flex", flexDirection:"column", gap:9}}>
+              {filteredGastos.map(g=>(
+                <div key={g.id} style={{display:"flex", justifyContent:"space-between", fontSize:12.5, padding:"8px 0", borderBottom:"1px solid var(--line-soft)"}}>
+                  <span>{g.concepto} <span style={{color:"var(--ink-soft)"}}>· {g.lugar}</span></span>
+                  <span className="mono" style={{fontWeight:600}}>${g.monto.toFixed(2)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div style={{background:"var(--paper-raised)", border:"1px solid var(--line-soft)", borderRadius:14, overflow:"hidden"}}>
+        <div style={{padding:"16px 20px", borderBottom:"1px solid var(--line-soft)", display:"flex", justifyContent:"space-between", alignItems:"center"}}>
+          <h3 style={{fontSize:15.5, margin:0}}>Libro de ingresos por jornada</h3>
+          <span style={{fontSize:11.5, color:"var(--ink-soft)"}}>Vista tipo hoja de cálculo</span>
+        </div>
+        <div style={{overflowX:"auto"}}>
+          <table style={{width:"100%", borderCollapse:"collapse", fontSize:13}}>
+            <thead>
+              <tr style={{background:"var(--paper)"}}>
+                {["Fecha","Pacientes atendidos","Facturado","HP del doctor","Pagos a clínica","Neto del día"].map(h=>(
+                  <th key={h} className="mono" style={{textAlign:"left", padding:"10px 16px", fontSize:11, color:"var(--ink-soft)", fontWeight:600, textTransform:"uppercase", letterSpacing:"0.02em", borderBottom:"1px solid var(--line-soft)"}}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {ledger.length===0 ? (
+                <tr><td colSpan={6} style={{padding:24, textAlign:"center", color:"var(--ink-soft)", fontSize:13}}>Aún no hay jornadas registradas.</td></tr>
+              ) : ledger.map(row=>(
+                <tr key={row.fecha} style={{borderBottom:"1px solid var(--line-soft)"}}>
+                  <td className="mono" style={{padding:"10px 16px"}}>{row.fecha}</td>
+                  <td style={{padding:"10px 16px"}}>{row.items.length}</td>
+                  <td className="mono" style={{padding:"10px 16px"}}>${row.costoTotal.toFixed(2)}</td>
+                  <td className="mono" style={{padding:"10px 16px", color:"var(--ok)", fontWeight:600}}>${row.ingresoHP.toFixed(2)}</td>
+                  <td className="mono" style={{padding:"10px 16px", color:"var(--danger)"}}>{row.gastos>0? "-$"+row.gastos.toFixed(2):"—"}</td>
+                  <td className="mono" style={{padding:"10px 16px", fontWeight:700}}>${(row.ingresoHP-row.gastos).toFixed(2)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+
+function DoctorPatientHCView({doctor, patient, setPatient, onNav}){
+  const setHc = (updater) => setPatient(prev=>({...prev, hc: typeof updater==="function"? updater(prev.hc): updater}));
+  const [savedFlash, setSavedFlash] = useState(false);
+
+  const handleUpload = (tipo) => {
+    const names = {
+      "Radiografía panorámica":"panoramica_"+new Date().toISOString().slice(0,10)+".jpg",
+      "Tomografía (CBCT)":"tomografia_cbct_"+new Date().toISOString().slice(0,10)+".dcm",
+      "Fotografía clínica":"foto_clinica_"+new Date().toISOString().slice(0,10)+".jpg",
+      "Historia física antigua":"historia_escaneada_"+new Date().toISOString().slice(0,10)+".pdf",
+      "Modelo de estudio / escaneo intraoral":"escaneo_intraoral_"+new Date().toISOString().slice(0,10)+".stl",
+    };
+    setHc(prev=>({...prev, archivos:[...prev.archivos, {id:"f"+Date.now(), tipo, nombre:names[tipo]||"archivo.dat", fecha:new Date().toISOString().slice(0,10)}]}));
+  };
+  const handleAddEvolution = (nota) => {
+    setHc(prev=>({...prev, evolucion:[...prev.evolucion, {id:"e"+Date.now(), fecha:new Date().toISOString().slice(0,10), doctor:doctor.name, nota}]}));
+  };
+
+  return (
+    <div style={{maxWidth:760, margin:"0 auto", padding:"32px 28px 80px"}} className="anim-in">
+      <button onClick={()=>onNav("home")} className="focus-ring" style={{display:"flex", alignItems:"center", gap:6, background:"none", border:"none", color:"var(--ink-soft)", fontSize:13.5, marginBottom:14, padding:0}}>
+        <Icon name="chevronLeft" size={15}/> Volver al panel
+      </button>
+      <div style={{display:"flex", alignItems:"center", gap:14, marginBottom:6}}>
+        <div style={{width:44,height:44,borderRadius:"50%",background:"var(--brand-tint)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:15,fontWeight:700,color:"var(--brand-deep)"}}>
+          {patient.name.split(" ").map(n=>n[0]).slice(0,2).join("")}
+        </div>
+        <div>
+          <h1 style={{fontSize:24, margin:0}}>{patient.name}</h1>
+          <div style={{fontSize:12.5, color:"var(--ink-soft)"}}>{patient.email}</div>
+        </div>
+        <div style={{flex:1}}/>
+        <Button variant="primary" size="sm" icon="save" onClick={()=>{setSavedFlash(true); setTimeout(()=>setSavedFlash(false),1800);}}>
+          {savedFlash? "Guardado":"Guardar cambios"}
+        </Button>
+      </div>
+      <p style={{fontSize:13, color:"var(--ink-soft)", marginBottom:22}}>
+        Como doctora puedes editar el diagnóstico, el plan de tratamiento y añadir notas de evolución.
+      </p>
+      <ClinicalHistoryForm hc={patient.hc} setHc={setHc} doctorView={true} onUploadFile={handleUpload} onAddEvolution={handleAddEvolution} lugaresDisponibles={doctor.lugares||[]}/>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------
+   ROOT APP
+--------------------------------------------------------- */
+function App(){
+  const [user, setUser] = useState(null); // current logged-in user object (patient or doctor)
+  const [doctors, setDoctors] = useState(DOCTORS_SEED);
+  const [patients, setPatients] = useState(PATIENTS_SEED);
+  const [appointments, setAppointments] = useState([
+    {id:"a1", patientId:"pat1", doctorId:"doc1", date:"2026-07-03", time:"08:00", place:"Consultorio Centro", status:"confirmada", tratamientoId:null, asistio:null},
+    {id:"a2", patientId:"pat1", doctorId:"doc1", date:"2026-05-20", time:"08:00", place:"Consultorio Centro", status:"completada", tratamientoId:"tr3", asistio:true},
+    {id:"a3", patientId:"pat3", doctorId:"doc1", date:"2026-05-10", time:"14:30", place:"Clínica Norte", status:"completada", tratamientoId:"tr3", asistio:true},
+    {id:"a4", patientId:"pat2", doctorId:"doc1", date:"2026-05-15", time:"09:00", place:"Consultorio Centro", status:"completada", tratamientoId:"tr1", asistio:true},
+  ]);
+  const [view, setView] = useState("home");
+  const [activePatientId, setActivePatientId] = useState(null);
+
+  const handleLogin = (u, isNew=false) => {
+    if(u.role==="patient"){
+      if(isNew) setPatients(prev=>[...prev, u]);
+      setUser(u);
+    } else {
+      if(isNew) setDoctors(prev=>[...prev, u]);
+      setUser(u);
+    }
+    setView("home");
+  };
+
+  const handleLogout = () => { setUser(null); setView("home"); };
+
+  const handleNav = (v, payload) => {
+    if(v==="patient-hc" && payload) setActivePatientId(payload);
+    setView(v);
+  };
+
+  const handleBook = (doctorId, slot) => {
+    setAppointments(prev=>[...prev, {
+      id:"a"+Date.now(), patientId:user.id, doctorId, date:slot.date, time:slot.start, place:slot.place, status:"pendiente"
+    }]);
+    // assign doctor to patient if not already assigned
+    if(user.role==="patient" && !user.assignedDoctorId){
+      setPatients(prev=>prev.map(p=>p.id===user.id? {...p, assignedDoctorId:doctorId}:p));
+      setUser(prev=>({...prev, assignedDoctorId:doctorId}));
+    }
+    setView("home");
+  };
+
+  // keep `user` in sync with underlying patients/doctors arrays when those mutate via setters below
+  const setLivePatient = (updater) => {
+    setPatients(prev => prev.map(p => p.id === (user?.id) ? (typeof updater==="function"? updater(p): updater) : p));
+    setUser(prev => typeof updater==="function"? updater(prev): updater);
+  };
+  const setLiveDoctor = (updater) => {
+    setDoctors(prev => prev.map(d => d.id === (user?.id) ? (typeof updater==="function"? updater(d): updater) : d));
+    setUser(prev => typeof updater==="function"? updater(prev): updater);
+  };
+  const setActivePatient = (updater) => {
+    setPatients(prev => prev.map(p => p.id === activePatientId ? (typeof updater==="function"? updater(p): updater) : p));
+  };
+
+  if(!user){
+    return <LoginView onLogin={handleLogin}/>;
+  }
+
+  const liveUser = user.role==="patient" ? patients.find(p=>p.id===user.id) : doctors.find(d=>d.id===user.id);
+  const activePatient = patients.find(p=>p.id===activePatientId);
+
+  return (
+    <div>
+      <TopBar user={liveUser} onLogout={handleLogout} onNav={handleNav}/>
+      {liveUser.role==="patient" && view==="home" && (
+        <PatientDashboard patient={liveUser} doctors={doctors} appointments={appointments} onNav={handleNav}/>
+      )}
+      {liveUser.role==="patient" && view==="book" && (
+        <BookAppointment patient={liveUser} doctors={doctors} appointments={appointments} onBook={handleBook} onNav={handleNav}/>
+      )}
+      {liveUser.role==="patient" && view==="hc-edit" && (
+        <PatientHCView patient={liveUser} setPatient={setLivePatient} onNav={handleNav}/>
+      )}
+
+      {liveUser.role==="doctor" && view==="home" && (
+        <DoctorDashboard doctor={liveUser} patients={patients} appointments={appointments} onNav={handleNav}/>
+      )}
+      {liveUser.role==="doctor" && view==="schedule-config" && (
+        <ScheduleConfig doctor={liveUser} setDoctor={setLiveDoctor} onNav={handleNav}/>
+      )}
+      {liveUser.role==="doctor" && view==="treatments-config" && (
+        <TreatmentsConfig doctor={liveUser} setDoctor={setLiveDoctor} onNav={handleNav}/>
+      )}
+      {liveUser.role==="doctor" && view==="daily-checklist" && (
+        <DailyChecklist doctor={liveUser} setDoctor={setLiveDoctor} patients={patients} appointments={appointments} setAppointments={setAppointments} onNav={handleNav}/>
+      )}
+      {liveUser.role==="doctor" && view==="recall-center" && (
+        <RecallCenter doctor={liveUser} patients={patients} appointments={appointments} onNav={handleNav}/>
+      )}
+      {liveUser.role==="doctor" && view==="finance-dashboard" && (
+        <FinanceDashboard doctor={liveUser} setDoctor={setLiveDoctor} onNav={handleNav}/>
+      )}
+      {liveUser.role==="doctor" && view==="patient-hc" && activePatient && (
+        <DoctorPatientHCView doctor={liveUser} patient={activePatient} setPatient={setActivePatient} onNav={handleNav}/>
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
